@@ -71,19 +71,26 @@ namespace CSharpAgent
         [DllImport("ntdll.dll")]
         internal static extern int RtlGetVersion(ref OSVERSIONINFOW versionInfo);
 
-        // MachineGuid through the EXPLICIT 32-bit registry view — see Identity.MachineGuid32View.
-        // dwFlags = RRF_RT_REG_SZ | RRF_SUBKEY_WOW6432KEY (RegGetValue takes its OWN wow64
-        // selectors — the KEY_WOW64_*KEY bits belong to RegOpenKeyEx's samDesired and are
-        // silently ignored here); returns 0 (ERROR_SUCCESS) on success. The 64-bit view is
-        // deliberately never requested: the JScript host can only reach the 32-bit view, so
-        // that is the canonical identity source for every breed.
+        // MachineGuid through the EXPLICIT 64-bit registry view — see Identity.MachineGuid64View.
+        // KEY_WOW64_64KEY rides samDesired (0x0100) and pins the native view regardless of
+        // the hosting process's bitness; returns 0 (ERROR_SUCCESS) on success. The 32-bit
+        // view is deliberately never requested: Wow6432Node carries no MachineGuid on stock
+        // x64 Windows, so a 32-bit-view read silently fails.
         [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        internal static extern int RegGetValue(
-            IntPtr hkey, string lpSubKey, string lpValue, uint dwFlags,
-            out uint pdwType, byte[] pvData, ref uint pcbData);
+        internal static extern int RegOpenKeyEx(
+            IntPtr hKey, string lpSubKey, uint ulOptions, uint samDesired, out IntPtr phkResult);
 
-        // Raw SMBIOS tables ('RSMB') for the UUID fallback — the same value the JScript agent's
-        // Win32_ComputerSystemProduct fallback yields, read without a WMI dependency. Returns
+        // Value read for the MachineGuid query above — lpData receives the REG_SZ bytes.
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        internal static extern int RegQueryValueEx(
+            IntPtr hKey, string lpValueName, IntPtr lpReserved, out uint lpType,
+            byte[] lpData, ref uint lpcbData);
+
+        [DllImport("advapi32.dll")]
+        internal static extern int RegCloseKey(IntPtr hKey);
+
+        // Raw SMBIOS tables ('RSMB') for the CANONICAL uuid — the same value the WMI breeds'
+        // Win32_ComputerSystemProduct yields, read without a WMI dependency. Returns
         // the required buffer size when called with a null buffer.
         [DllImport("kernel32.dll", SetLastError = true)]
         internal static extern uint GetSystemFirmwareTable(

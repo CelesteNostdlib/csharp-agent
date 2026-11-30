@@ -12,18 +12,11 @@ namespace CSharpAgent
         public delegate int NtQuerySystemInformationDelegate(int systemInformationClass, IntPtr systemInformation, uint systemInformationLength, out uint returnLength);
 
         [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-        public delegate IntPtr RtlAllocateHeapDelegate(IntPtr heapHandle, uint flags, UIntPtr size);
-
-        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-        public delegate bool RtlFreeHeapDelegate(IntPtr heapHandle, uint flags, IntPtr memoryPointer);
-
-        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
         public delegate int NtAllocateVirtualMemoryDelegate(IntPtr processHandle, ref IntPtr baseAddress, IntPtr zeroBits, ref UIntPtr regionSize, uint allocationType, uint protect);
+        
 
         public RtlGetVersionDelegate RtlGetVersion;
         public NtQuerySystemInformationDelegate NtQuerySystemInformation;
-        public RtlAllocateHeapDelegate RtlAllocateHeap;
-        public RtlFreeHeapDelegate RtlFreeHeap;
         public NtAllocateVirtualMemoryDelegate NtAllocateVirtualMemory;
 
         public IntPtr ModuleHandle;
@@ -32,16 +25,12 @@ namespace CSharpAgent
         private NtdllApi(
             IntPtr moduleHandle,
             RtlGetVersionDelegate rtlGetVersion,
-            NtQuerySystemInformationDelegate zwQuerySystemInformation,
-            RtlAllocateHeapDelegate rtlAllocateHeap,
-            RtlFreeHeapDelegate rtlFreeHeap,
+            NtQuerySystemInformationDelegate ntQuerySystemInformation,
             NtAllocateVirtualMemoryDelegate ntAllocateVirtualMemory)
         {
             ModuleHandle = moduleHandle;
             RtlGetVersion = rtlGetVersion;
-            NtQuerySystemInformation = zwQuerySystemInformation;
-            RtlAllocateHeap = rtlAllocateHeap;
-            RtlFreeHeap = rtlFreeHeap;
+            NtQuerySystemInformation = ntQuerySystemInformation;
             NtAllocateVirtualMemory = ntAllocateVirtualMemory;
         }
 
@@ -60,19 +49,15 @@ namespace CSharpAgent
 
             var rtlGetVersion = PebWalker.ResolveDelegate<RtlGetVersionDelegate>("ntdll.dll", "RtlGetVersion");
             var ntQuerySystemInformation = PebWalker.ResolveDelegate<NtQuerySystemInformationDelegate>("ntdll.dll", "NtQuerySystemInformation");
-            var rtlAllocateHeap = PebWalker.ResolveDelegate<RtlAllocateHeapDelegate>("ntdll.dll", "RtlAllocateHeap");
-            var rtlFreeHeap = PebWalker.ResolveDelegate<RtlFreeHeapDelegate>("ntdll.dll", "RtlFreeHeap");
             var ntAllocateVirtualMemory = PebWalker.ResolveDelegate<NtAllocateVirtualMemoryDelegate>("ntdll.dll", "NtAllocateVirtualMemory");
 
-            if (rtlGetVersion == null || ntQuerySystemInformation == null || rtlAllocateHeap == null || rtlFreeHeap == null || ntAllocateVirtualMemory == null)
+            if (rtlGetVersion == null || ntQuerySystemInformation == null || ntAllocateVirtualMemory == null)
                 return false;
-            
+                
             _cached = new NtdllApi(
                 moduleHandle,
                 rtlGetVersion,
                 ntQuerySystemInformation,
-                rtlAllocateHeap,
-                rtlFreeHeap,
                 ntAllocateVirtualMemory
             );
 

@@ -217,7 +217,7 @@ namespace CSharpAgent
                 try
                 {
                     var binLen = command.Length >= 9 ? BitConverter.ToInt32(command, 5) : 0;
-                    if (binLen <= 0 || 9 + binLen > command.Length)
+                    if (binLen <= 0 || binLen > command.Length - 9)
                     {
 #if DEBUG
                         Diag.Show("[exit] 0x0C", "bad or missing payload length — replying status 1 (nothing to inject)");
@@ -332,7 +332,8 @@ namespace CSharpAgent
                 if (offset + 4 > body.Length) return null;
                 var length = BitConverter.ToInt32(body, offset);
                 offset += 4;
-                if (length < 0 || offset + length > body.Length) return null;
+    
+                if (length < 0 || length > body.Length - offset) return null;
                 var frame = new byte[length];
                 Buffer.BlockCopy(body, offset, frame, 0, length);
                 frames.Add(frame);
@@ -347,11 +348,6 @@ namespace CSharpAgent
             int read;
             while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
                 target.Write(buffer, 0, read);
-        }
-
-        private static byte[] U32Bytes(uint n)
-        {
-            return new[] { (byte)(n & 255), (byte)((n >> 8) & 255), (byte)((n >> 16) & 255), (byte)((n >> 24) & 255) };
         }
     }
 }

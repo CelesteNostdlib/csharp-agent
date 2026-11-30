@@ -41,12 +41,18 @@ namespace CSharpAgent
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     internal delegate int EntryDelegate(ulong injectorVersion);
 
-    internal static class NativeImports
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MEMORY_BASIC_INFORMATION
     {
-        [DllImport("kernel32.dll", EntryPoint = "VirtualProtect", SetLastError = true)]
-        internal static extern bool ChangeMemoryProtection(IntPtr lpAddress, UIntPtr dwSize, uint flNewProtect, out uint lpflOldProtect);
-        
-        [DllImport("kernel32.dll", EntryPoint = "FlushInstructionCache", SetLastError = true)]
-        internal static extern bool FlushInstructionCache(IntPtr hProcess, IntPtr lpBaseAddress, UIntPtr dwSize);
+        public IntPtr BaseAddress;
+        public IntPtr AllocationBase;
+        public uint AllocationProtect;
+        public IntPtr RegionSize;
+        public uint State;
+        public uint Protect;
+        public uint Type;
     }
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    internal delegate int NtQueryVirtualMemoryDelegate(IntPtr processHandle, IntPtr baseAddress, int memoryInformationClass, ref MEMORY_BASIC_INFORMATION memoryInformation, uint memoryInformationLength, out uint returnLength);
 }

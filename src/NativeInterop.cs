@@ -11,6 +11,40 @@ namespace CSharpAgent
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    internal struct UNICODE_STRING
+    {
+        public ushort Length;          
+        public ushort MaximumLength;   
+        public IntPtr Buffer;          
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct RTL_RELATIVE_NAME_U
+    {
+        public UNICODE_STRING RelativeName;
+        public IntPtr ContainingDirectory;
+        public IntPtr CurDirRef;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct OBJECT_ATTRIBUTES
+    {
+        public uint Length;
+        public IntPtr RootDirectory;
+        public IntPtr ObjectName; 
+        public uint Attributes;
+        public IntPtr SecurityDescriptor;
+        public IntPtr SecurityQualityOfService;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct IO_STATUS_BLOCK
+    {
+        public IntPtr Status;  
+        public IntPtr Information;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     internal struct SYSTEM_INFO
     {
         public ushort wProcessorArchitecture;
@@ -55,4 +89,16 @@ namespace CSharpAgent
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     internal delegate int NtQueryVirtualMemoryDelegate(IntPtr processHandle, IntPtr baseAddress, int memoryInformationClass, ref MEMORY_BASIC_INFORMATION memoryInformation, uint memoryInformationLength, out uint returnLength);
+
+    internal static class FileInformationClass
+    {
+        internal const int FileDirectoryInformation = 1;
+        internal const int FileFullDirectoryInformation = 2;
+        internal const int FileBothDirectoryInformation = 3;
+        internal const int FileBasicInformation = 4;
+        internal const int FileStandardInformation = 5;
+        internal const int FileNamesInformation = 12;
+        internal const int FileDispositionInformation = 13;
+        internal const int FilePositionInformation = 14;
+    }
 }

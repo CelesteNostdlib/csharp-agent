@@ -93,9 +93,18 @@
     <Compile Include="src\Kernel.cs" />
     <Compile Include="src\AdvApi.cs" />
     <Compile Include="src\User32.cs" />
+    <Compile Include="src\FileSystemCommands.cs" />
+    <Compile Include="src\Directory.cs" />
+    <Compile Include="src\DirectoryEntry.cs" />
+    <Compile Include="src\DirectoryIterator.cs" />
+    <Compile Include="src\Wpd.cs" />
+    <Compile Include="src\File.cs" />
+    <Compile Include="src\WireListing.cs" />
+    <Compile Include="src\Sha2.cs" />
     <Compile Include="src\Beacon.cs" />
     <Compile Include="src\Identity.cs" />
     <Compile Include="src\NativeInterop.cs" />
+    <Compile Include="src\FileInformation.cs" />
     <Compile Include="src\ShellcodeRunner.cs" />
 
     <!-- LAST and internal: the entry finder keys on the first PUBLIC type, and the

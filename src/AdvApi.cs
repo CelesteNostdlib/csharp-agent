@@ -10,7 +10,6 @@ namespace CSharpAgent
 
         public RegGetValueDelegate RegGetValueW; 
         public IntPtr ModuleHandle;
-
         private static AdvApi _cachedInstance;
 
         private AdvApi(IntPtr moduleHandle, RegGetValueDelegate regGetValue){

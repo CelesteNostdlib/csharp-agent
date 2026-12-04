@@ -79,10 +79,12 @@ namespace CSharpAgent
                     sha.Update(buffer, 0, read);
                     totalRead += (ulong)read;
                 }
+
                 var digest = new byte[SHA256Traits.DigestSize];
                 sha.Final(digest, 0);
                 var body = new byte[4 + SHA256Traits.DigestSize];
                 WireListing.StoreU32(body, 0, 0);
+                
                 for (var i = 0; i < SHA256Traits.DigestSize; i++)
                     body[4 + i] = digest[i];
                 return body;

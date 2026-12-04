@@ -205,7 +205,7 @@ namespace CSharpAgent
             return length;
         }
 
-        private static int ToWtf8(string input, byte[] output, int outputIndex)
+        public static int ToWtf8(string input, byte[] output, int outputIndex)
         {
             var inputIndex = 0;
 
@@ -232,7 +232,7 @@ namespace CSharpAgent
             return outputIndex;
         }
             
-        private static int CodepointToUtf8(string input, ref int inputIndex, byte[] output, int outputIndex)
+        public static int CodepointToUtf8(string input, ref int inputIndex, byte[] output, int outputIndex)
         {
             long codepoint = input[inputIndex++];
             if (codepoint >= 0xD800 && codepoint <= 0xDBFF && inputIndex < input.Length)

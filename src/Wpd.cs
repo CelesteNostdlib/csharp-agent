@@ -21,7 +21,6 @@ namespace CSharpAgent
         public uint Pid;
     }
 
-    // FILETIME — 100ns intervals since 1601-01-01 UTC (wpd.h).
     [StructLayout(LayoutKind.Sequential, Pack = 4)]
     internal struct FILETIME
     {
@@ -29,38 +28,24 @@ namespace CSharpAgent
         public uint dwHighDateTime;
     }
 
-    // Minimal PROPVARIANT — wpd.h's PROPVARIANT_WPD: VARTYPE tag plus a
-    // full-size payload union. The payload is oversized to the SDK union
-    // (16 bytes) because COM writes the whole structure; only VT_FILETIME
-    // payloads are consumed. 24 bytes total.
-    [StructLayout(LayoutKind.Sequential)]
     internal struct PROPVARIANT_WPD
     {
-        public ushort Vt;          // VARTYPE tag (VT_FILETIME for WPD date properties)
-        public ushort Reserved0;   // SDK padding words
+        public ushort Vt;
+        public ushort Reserved0; 
         public ushort Reserved1;
         public ushort Reserved2;
-        public FILETIME FileTime;  // VT_FILETIME payload (WPD_OBJECT_DATE_*)
-        public ulong PayloadPad;   // pad the union to the full 16-byte SDK size
+        public FILETIME FileTime;
+        public ulong PayloadPad;
     }
 
-    // Input for IOCTL_STORAGE_QUERY_PROPERTY — wpd.cc's declaration. NATURAL
-    // 12-byte layout, NOT ntddstor.h's pshpack1 form (9 bytes): the volume
-    // storage stack rejects the 9-byte packed input with
-    // STATUS_INFO_LENGTH_MISMATCH (hardware-verified on Win11 26300). Zeroed
-    // fields select StorageDeviceProperty (0) / PropertyStandardQuery (0).
     [StructLayout(LayoutKind.Sequential)]
     internal struct STORAGE_PROPERTY_QUERY
     {
-        public uint PropertyId;             // 0 = StorageDeviceProperty
-        public uint QueryType;              // 0 = PropertyStandardQuery
-        public byte AdditionalParameters;   // unused here (+ 3 pad = 12 bytes)
+        public uint PropertyId;
+        public uint QueryType; 
+        public byte AdditionalParameters;
     }
 
-    // Storage device descriptor — the 40-byte fixed header of wpd.cc's
-    // declaration (natural layout; the consumed offsets coincide with the
-    // packed form either way). Only RemovableMedia (10) and BusType (28)
-    // are consumed.
     [StructLayout(LayoutKind.Sequential)]
     internal struct STORAGE_DEVICE_DESCRIPTOR
     {
@@ -74,18 +59,12 @@ namespace CSharpAgent
         public uint ProductIdOffset;
         public uint ProductRevisionOffset;
         public uint SerialNumberOffset;
-        public uint BusType;                // STORAGE_BUS_TYPE (7 = USB)
+        public uint BusType;                
         public uint RawPropertiesLength;
-        public byte RawDeviceProperties;    // variable-length anchor (+ 3 pad = 40)
+        public byte RawDeviceProperties;   
     }
 
-    // --- Hand-declared WPD/COM interfaces — wpd.h's idiom (plain struct +
-    // vtable pointer, full Windows SDK declaration order) in C# form: one
-    // static Vtbl class per interface, every slot named by its ordinal, the
-    // delegates for the slots this breed calls nested alongside. No SDK
-    // headers, no import libraries, no COM interop layers. ---
-
-    // IPortableDeviceManager vtable — SDK slot order (portabledeviceapi.h).
+   
     internal static class IPortableDeviceManagerVtbl
     {
         internal const int QueryInterface = 0;
@@ -105,7 +84,6 @@ namespace CSharpAgent
         internal delegate int GetDeviceFriendlyNameDelegate(IntPtr self, string deviceId, IntPtr buffer, ref uint size);
     }
 
-    // IPortableDevice vtable — SDK slot order (portabledeviceapi.h).
     internal static class IPortableDeviceVtbl
     {
         internal const int QueryInterface = 0;
@@ -129,7 +107,7 @@ namespace CSharpAgent
         internal delegate int CloseDelegate(IntPtr self);
     }
 
-    // IPortableDeviceContent vtable — SDK slot order (portabledeviceapi.h).
+
     internal static class IPortableDeviceContentVtbl
     {
         internal const int QueryInterface = 0;
@@ -154,7 +132,7 @@ namespace CSharpAgent
         internal delegate int TransferDelegate(IntPtr self, out IntPtr resources);
     }
 
-    // IEnumPortableDeviceObjectIDs vtable — SDK slot order (portabledeviceapi.h).
+
     internal static class IEnumPortableDeviceObjectIDsVtbl
     {
         internal const int QueryInterface = 0;
@@ -169,7 +147,7 @@ namespace CSharpAgent
         internal delegate int NextDelegate(IntPtr self, uint cObjects, IntPtr pObjIDs, out uint pcFetched);
     }
 
-    // IPortableDeviceProperties vtable — SDK slot order (portabledeviceapi.h).
+
     internal static class IPortableDevicePropertiesVtbl
     {
         internal const int QueryInterface = 0;
@@ -186,7 +164,7 @@ namespace CSharpAgent
         internal delegate int GetValuesDelegate(IntPtr self, string objectId, IntPtr keys, out IntPtr values);
     }
 
-    // IPortableDeviceValues vtable — full SDK slot order (portabledevicetypes.h).
+
     internal static class IPortableDeviceValuesVtbl
     {
         internal const int QueryInterface = 0;
@@ -247,7 +225,7 @@ namespace CSharpAgent
         internal delegate int GetGuidValueDelegate(IntPtr self, ref PROPERTYKEY key, out GUID value);
     }
 
-    // IPortableDeviceKeyCollection vtable — SDK slot order (portabledevicetypes.h).
+
     internal static class IPortableDeviceKeyCollectionVtbl
     {
         internal const int QueryInterface = 0;
@@ -263,7 +241,7 @@ namespace CSharpAgent
         internal delegate int AddDelegate(IntPtr self, ref PROPERTYKEY key);
     }
 
-    // IPortableDeviceResources vtable — SDK slot order (portabledeviceapi.h).
+
     internal static class IPortableDeviceResourcesVtbl
     {
         internal const int QueryInterface = 0;
@@ -280,7 +258,7 @@ namespace CSharpAgent
         internal delegate int GetStreamDelegate(IntPtr self, string objectId, ref PROPERTYKEY key, uint mode, ref uint optimalBufferSize, out IntPtr stream);
     }
 
-    // IStream vtable — full ISequentialStream + IStream SDK slot order (objidl.h).
+
     internal static class IStreamVtbl
     {
         internal const int QueryInterface = 0;
@@ -477,7 +455,7 @@ namespace CSharpAgent
 
         internal const string Scheme = "::mtp-";
 
-        private const string DeviceObjectId = "DEVICE";   // WPD_DEVICE_OBJECT_ID
+        private const string DeviceObjectId = "DEVICE";
         private const ushort VtFileTime = 64;
         private const uint StgmRead = 0;
         private const uint StreamSeekSet = 0;
@@ -560,11 +538,6 @@ namespace CSharpAgent
             session.DeviceIds = null;
             state.DeviceIndex = 0;
 
-            // Count inference: the skip assumes every wrapper persona draws from
-            // the lettered volumes on removable USB media — a persona-less
-            // removable volume can inflate the count and (with a letterless
-            // persona present) suppress its only listing; a persona on a
-            // non-removable or non-USB volume instead keeps the duplicate.
             var volumePersonaCount = CountVolumePersonas(state.DeviceIds);
             var usbVolumeCount = CountUsbLetteredVolumes(volumePersonaCount);
             state.SkipVolumePersonas = usbVolumeCount >= volumePersonaCount;
@@ -724,7 +697,6 @@ namespace CSharpAgent
         {
             return state == null ? 0 : state.Position;
         }
-
         internal static void CloseStream(StreamState state)
         {
             if (state == null) return;
@@ -739,16 +711,16 @@ namespace CSharpAgent
         internal sealed class IteratorState
         {
             internal bool ComInitialized;
-            internal IntPtr Manager;        // root phase: device manager (null in object phase)
-            internal string[] DeviceIds;    // root phase: PnP device ids
-            internal int DeviceIndex;       // root phase: next device to emit
+            internal IntPtr Manager;
+            internal string[] DeviceIds;
+            internal int DeviceIndex;
             internal bool SkipVolumePersonas;
-            internal IntPtr Device;         // object phase: Open()'d device session
-            internal IntPtr Content;        // object phase: content interface
-            internal IntPtr Properties;     // object phase: property reader
-            internal IntPtr Keys;           // object phase: fetched property set
-            internal IntPtr Enumerator;     // object phase: child id cursor
-            internal bool AtDeviceRoot;     // object phase: enumerating the device root (its storages)
+            internal IntPtr Device;
+            internal IntPtr Content;
+            internal IntPtr Properties;
+            internal IntPtr Keys;
+            internal IntPtr Enumerator;
+            internal bool AtDeviceRoot;
         }
 
         internal sealed class StreamState
@@ -758,11 +730,11 @@ namespace CSharpAgent
             internal IntPtr Content;
             internal IntPtr Properties;
             internal IntPtr Resources;
-            internal string ObjectId;       // resolved object id (null = DEVICE root)
+            internal string ObjectId;
             internal IntPtr Stream;
             internal ulong Size;
-            internal ulong Position;        // tracked
-            internal bool Seekable;         // FALSE for sequential-only device streams
+            internal ulong Position;
+            internal bool Seekable;
         }
 
         private sealed class DeviceSession
@@ -773,10 +745,10 @@ namespace CSharpAgent
             internal IntPtr Device;
             internal IntPtr Content;
             internal IntPtr Properties;
-            internal string ObjectId;       // resolved target (DEVICE root = null)
+            internal string ObjectId;       
         }
 
-        /// <summary>Releases everything still set in the session and the COM init.</summary>
+
         private static void FreeSession(DeviceSession session)
         {
             if (session == null) return;
@@ -788,7 +760,7 @@ namespace CSharpAgent
             if (session.ComInitialized) { session.ComInitialized = false; Com.Uninitialize(); }
         }
 
-        /// <summary>The shared teardown tail: properties → content → device(Close).</summary>
+
         private static void ReleaseSessionTail(IntPtr device, IntPtr content, IntPtr properties)
         {
             if (properties != IntPtr.Zero) Release(properties);
@@ -800,12 +772,6 @@ namespace CSharpAgent
             }
         }
 
-        // =========================================================================
-        // Open/resolve pipeline shared by enumeration and streaming
-        // =========================================================================
-
-        /// <summary>COM init + device manager + the PnP device id list (a valid EMPTY
-        /// list when no device is present). Null = failure.</summary>
         private static DeviceSession CreateSession()
         {
             if (!Com.Initialize())
@@ -829,8 +795,7 @@ namespace CSharpAgent
             return session;
         }
 
-        /// <summary>Finds the device whose id hashes to the root-listing token —
-        /// Djb2::Hash is case-folding, so casing never matters. Null = no match.</summary>
+
         private static string MatchDevice(DeviceSession session, ulong token)
         {
             for (var i = 0; i < session.DeviceIds.Length; i++)
@@ -841,7 +806,7 @@ namespace CSharpAgent
             return null;
         }
 
-        /// <summary>Builds the property key collection fetched for every object read.</summary>
+
         private static IntPtr CreatePropertyKeys()
         {
             var keys = Com.CreateInstance(MakeKeyCollectionClsid(), MakeKeyCollectionIid());
@@ -868,16 +833,13 @@ namespace CSharpAgent
             return keys;
         }
 
-        /// <summary>Fetches the requested properties of one object; IntPtr.Zero on
-        /// failure (an unreadable object).</summary>
+
         private static IntPtr GetObjectValues(IntPtr properties, IntPtr keys, string objectId)
         {
             return GetValues(properties, objectId, keys);
         }
 
-        /// <summary>Opens the device behind a pseudo-path and resolves the full subpath
-        /// to an object id. Missing device → 0x80070651 (ERROR_DEVICE_REMOVED);
-        /// missing object → 0x80070002 (ERROR_FILE_NOT_FOUND).</summary>
+
         private static DeviceSession OpenDevicePath(string path)
         {
             ulong token;
@@ -892,7 +854,7 @@ namespace CSharpAgent
             var matchedId = MatchDevice(session, token);
             if (matchedId == null)
             {
-                FreeSession(session);   // 0x80070651 ERROR_DEVICE_REMOVED — no device carries this token
+                FreeSession(session);
                 return null;
             }
 
@@ -903,7 +865,7 @@ namespace CSharpAgent
                 return null;
             }
 
-            // Neutral client identification — WPD rejects Open() without one.
+
             var clientInfo = Com.CreateInstance(MakeValuesClsid(), MakeValuesIid());
             if (clientInfo == IntPtr.Zero)
             {
@@ -926,11 +888,9 @@ namespace CSharpAgent
                 return null;
             }
 
-            // The device id list is no longer needed once Open() has the matched id.
             session.DeviceIds = null;
             if (session.Manager != IntPtr.Zero) { Release(session.Manager); session.Manager = IntPtr.Zero; }
 
-            // Content/Properties come off the opened device (not CoCreated directly).
             session.Content = DeviceContent(session.Device);
             if (session.Content == IntPtr.Zero)
             {
@@ -951,7 +911,6 @@ namespace CSharpAgent
                 return null;
             }
 
-            // Walk the object path segment by segment from the device root.
             string current = null;
             var offset = 0;
             while (offset < subPath.Length)
@@ -961,26 +920,23 @@ namespace CSharpAgent
                     offset++;
                 var segment = subPath.Substring(start, offset - start);
                 if (segment.Length == 0)
-                    break;   // trailing (or doubled) separator: current is the target
+                    break;   
                 var next = WalkSegment(session.Content, session.Properties, keys, current, segment);
                 if (next == null)
                 {
-                    Release(keys);   // 0x80070002 ERROR_FILE_NOT_FOUND
+                    Release(keys);
                     FreeSession(session);
                     return null;
                 }
                 current = next;
                 if (offset < subPath.Length)
-                    offset++;   // skip the separator
+                    offset++;
             }
             Release(keys);
             session.ObjectId = current;
             return session;
         }
 
-        /// <summary>Walks one path segment among the children of parentObjectId
-        /// (exact name match first, then case-insensitive; duplicate names resolve
-        /// to the first match). Returns the matched child id, null = no match.</summary>
         private static string WalkSegment(IntPtr content, IntPtr properties, IntPtr keys,
             string parentObjectId, string segment)
         {
@@ -1001,21 +957,19 @@ namespace CSharpAgent
                     {
                         exact = childId;
                         Release(values);
-                        break;   // exact wins: no device round-trips draining the rest
+                        break; 
                     }
                     if (insensitive == null &&
                         string.Compare(name, segment, StringComparison.OrdinalIgnoreCase) == 0)
                         insensitive = childId;
                     Release(values);
                 }
-                // unreadable child: skip it
+                
             }
             Release(enumerator);
-            return exact ?? insensitive;   // may be null — no match at all
+            return exact ?? insensitive;
         }
 
-        /// <summary>An object's display name: WPD_OBJECT_NAME, falling back to
-        /// WPD_OBJECT_ORIGINAL_FILE_NAME, then the object id itself.</summary>
         private static string ReadObjectName(IntPtr values, string objectId)
         {
             var name = GetStringValueOrNull(values, MakeKeyName());
@@ -1025,17 +979,12 @@ namespace CSharpAgent
             return objectId;
         }
 
-        /// <summary>A FILETIME-valued property as raw ticks; 0 when absent. Only
-        /// VT_FILETIME is consumed (WPD's documented date form). The out variant
-        /// is cleared unconditionally: VT_FILETIME owns no memory, but a
-        /// schema-violating driver returning a string/blob for a date property
-        /// must not leak.</summary>
         private static ulong ReadDateValue(IntPtr values, PROPERTYKEY key)
         {
             var variant = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(PROPVARIANT_WPD)));
             try
             {
-                // Memory::Zero's managed form: a zeroed struct written out whole.
+                
                 Marshal.StructureToPtr(new PROPVARIANT_WPD(), variant, false);
                 var fileTime = 0ul;
                 if (Bind<IPortableDeviceValuesVtbl.GetValueDelegate>(
@@ -1045,24 +994,17 @@ namespace CSharpAgent
                     if (prop.Vt == VtFileTime)
                         fileTime = ((ulong)prop.FileTime.dwHighDateTime << 32) | prop.FileTime.dwLowDateTime;
                 }
-                // Cleared unconditionally: VT_FILETIME owns no memory, but a
-                // schema-violating driver returning a string/blob for a date
-                // property must not leak.
                 Com.PropVariantClear(variant);
                 return fileTime;
             }
             finally { Marshal.FreeHGlobal(variant); }
         }
 
-        /// <summary>Emits the next root-listing device entry (manager phase).</summary>
         private static int NextRootEntry(IteratorState state, ref DirectoryEntry entry)
         {
             while (state.DeviceIndex < state.DeviceIds.Length)
             {
                 var deviceId = state.DeviceIds[state.DeviceIndex++];
-
-                // Same physical stick twice: its volume row (letter + serial) already
-                // covers it — skip the persona (only under the count inference).
                 if (state.SkipVolumePersonas && IsVolumePersonaId(deviceId))
                     continue;
 
@@ -1080,7 +1022,6 @@ namespace CSharpAgent
             return 0;
         }
 
-        /// <summary>Emits the next object entry (object phase).</summary>
         private static int NextObjectEntry(IteratorState state, ref DirectoryEntry entry)
         {
             if (state.Enumerator == IntPtr.Zero)
@@ -1093,8 +1034,6 @@ namespace CSharpAgent
             var values = GetObjectValues(state.Properties, state.Keys, objectId);
             if (values == IntPtr.Zero)
             {
-                // One unreadable object must not end the listing: emit it with the
-                // object id as its name and zeroed metadata.
                 entry = new DirectoryEntry();
                 entry.Name = objectId;
                 entry.IsDirectory = state.AtDeviceRoot;
@@ -1104,8 +1043,6 @@ namespace CSharpAgent
             entry = new DirectoryEntry();
             entry.Name = ReadObjectName(values, objectId);
 
-            // Storages are FUNCTIONAL_OBJECT children of the device root, and some
-            // devices omit their content type: root children are always directories.
             if (state.AtDeviceRoot)
             {
                 entry.IsDirectory = true;
@@ -1128,7 +1065,6 @@ namespace CSharpAgent
             return 1;
         }
 
-        /// <summary>Formats ::mtp-&lt;16 lowercase hex&gt;[-&lt;sanitized friendly&gt;].</summary>
         private static string FormatDeviceName(ulong token, string friendly)
         {
             var sb = new StringBuilder(80);
@@ -1145,8 +1081,6 @@ namespace CSharpAgent
             return sb.ToString();
         }
 
-        /// <summary>Maps a friendly-name character to its wire-safe form (drive-root
-        /// grammar characters and control chars become '_').</summary>
         private static char SanitizeNameChar(char c)
         {
             switch (c)
@@ -1166,16 +1100,11 @@ namespace CSharpAgent
             }
         }
 
-        /// <summary>Two-call GetDeviceFriendlyName; null when the device names
-        /// nothing or the name does not fit (the pseudo-root still lists, just
-        /// without a label).</summary>
         private static string FetchFriendlyName(IntPtr manager, string deviceId)
         {
             return GetDeviceFriendlyName(manager, deviceId);
         }
 
-        /// <summary>Djb2::Hash — the reference's case-folding variant over the UTF-16
-        /// code units of a PnP device id.</summary>
         private static ulong Djb2Hash(string pnpId)
         {
             ulong hash = 5381;
@@ -1188,14 +1117,6 @@ namespace CSharpAgent
             return hash;
         }
 
-        /// <summary>TRUE when the device id is a WPDBusEnum volume wrapper — the
-        /// port of portable_device_id.h. That enumerator (swd\wpdbusenum) creates
-        /// devices as alternate faces of mounted removable mass-storage volumes;
-        /// the wrapper id carries an opaque {guid} — no serial, no inquiry
-        /// identity — so the enumerator prefix is the discriminator. GetDevices
-        /// ids carry the \\?\ device-interface prefix: strip it so the check is
-        /// exactly "the first two #-segments name swd and wpdbusenum", and the
-        /// segment must END there ("wpdbusenumfoo" is a different enumerator).</summary>
         private static bool IsVolumePersonaId(string deviceId)
         {
             if (deviceId == null)
@@ -1203,7 +1124,7 @@ namespace CSharpAgent
             var start = 0;
             if (deviceId.Length >= 4 && deviceId[0] == '\\' && deviceId[1] == '\\'
                 && deviceId[2] == '?' && deviceId[3] == '\\')
-                start = 4;   // strip the \\?\ device-interface prefix
+                start = 4;  
             const string prefix = "swd#wpdbusenum";
             var i = 0;
             while (i < prefix.Length)
@@ -1211,7 +1132,7 @@ namespace CSharpAgent
                 if (start + i >= deviceId.Length)
                     return false;
                 var c = deviceId[start + i];
-                if (c >= 'A' && c <= 'Z') c = (char)(c + 0x20);   // ToLowerCase
+                if (c >= 'A' && c <= 'Z') c = (char)(c + 0x20);
                 if (c != prefix[i])
                     return false;
                 i++;
@@ -1232,7 +1153,7 @@ namespace CSharpAgent
         private static int CountUsbLetteredVolumes(int volumePersonaCount)
         {
             if (volumePersonaCount == 0)
-                return 0;   // no wrapper persona exists — the volume count cannot matter
+                return 0;
 
             NtdllApi nt;
             if (!NtdllApi.TryCreateNtdll(out nt))
@@ -1242,13 +1163,12 @@ namespace CSharpAgent
             if (!DirectoryIterator.QueryDriveMap(nt, out driveMap, out driveTypes))
                 return 0;
             var usbVolumeCount = 0;
-            var volumeSerials = new List<uint>();   // distinct-volume dedup
+            var volumeSerials = new List<uint>();
             for (var i = 0; i < 26; i++)
             {
                 if ((driveMap & (1u << i)) == 0) continue;
                 var type = driveTypes[i];
-                // Remote letters would stall the volume open (the redirector
-                // hazard) and CD-ROMs never carry a WPD persona.
+                
                 if (type == DriveRemote || type == DriveCdrom) continue;
 
                 if (!IsUsbRemovableVolume(nt, (char)('A' + i)))
@@ -1257,19 +1177,18 @@ namespace CSharpAgent
                 uint serial;
                 var serialKnown = QueryLetterVolumeSerial(nt, i, out serial);
                 if (serialKnown && volumeSerials.Contains(serial))
-                    continue;   // alias of an already counted volume
+                    continue; 
                 if (serialKnown)
                     volumeSerials.Add(serial);
                 usbVolumeCount++;
                 if (usbVolumeCount >= volumePersonaCount)
-                    break;   // decision locked: count >= personas cannot flip back
+                    break;
             }
             return usbVolumeCount;
         }
 
         private static bool IsUsbRemovableVolume(NtdllApi nt, char letter)
         {
-            // A hand-built "\??\X:" UNICODE_STRING — the bare device link.
             var bare = "\\??\\" + letter + ":";
             var bufferPtr = Marshal.StringToHGlobalUni(bare);
             try
@@ -1302,7 +1221,6 @@ namespace CSharpAgent
                         var descriptor = Marshal.AllocHGlobal(2048);
                         try
                         {
-                            // Zeroed fields select StorageDeviceProperty / PropertyStandardQuery.
                             Marshal.StructureToPtr(new STORAGE_PROPERTY_QUERY(), query, false);
                             uint returned;
                             var ioctlStatus = nt.ZwDeviceIoControlFile(deviceHandle, IntPtr.Zero,
@@ -1310,8 +1228,7 @@ namespace CSharpAgent
                                 query, (uint)querySize, descriptor, 2048, out returned);
                             if (ioctlStatus != 0)
                                 return false;
-                            // The IO_STATUS_BLOCK's Information proves the kernel wrote
-                            // the fixed header — no pre-zeroing needed.
+
                             if (ioStatusBlock.Information.ToInt64() < descriptorSize)
                                 return false;
                             var storageDescriptor = (STORAGE_DEVICE_DESCRIPTOR)Marshal.PtrToStructure(
@@ -1344,9 +1261,8 @@ namespace CSharpAgent
                 try
                 {
                     var ioStatusBlock = new IO_STATUS_BLOCK();
-                    var status = nt.ZwQueryVolumeInformationFile(handle, ref ioStatusBlock, info, 128,
-                        1 /*FileFsVolumeInformation*/);
-                    // STATUS_BUFFER_OVERFLOW still fills the fixed header (the serial).
+                    var status = nt.ZwQueryVolumeInformationFile(handle, ref ioStatusBlock, info, 128, 1);
+
                     if (status != 0 && status != unchecked((int)0x80000005))
                         return false;
                     serial = (uint)Marshal.ReadInt32(info, 8);
@@ -1385,9 +1301,6 @@ namespace CSharpAgent
             finally { nt.RtlFreeUnicodeString(ref uniPath); }
         }
 
-        /// <summary>Sequential-only device streams: re-opens the resource stream (a
-        /// fresh stream starts at 0) and discards forward to the target offset.
-        /// Hitting EOF first means the offset is beyond the end of the object.</summary>
         private static bool DiscardToOffset(StreamState state, ulong target)
         {
             Release(state.Stream);
@@ -1404,20 +1317,12 @@ namespace CSharpAgent
                 if (fetched < 0)
                     return false;
                 if (fetched == 0)
-                    return false;   // 0x80070026 ERROR_HANDLE_EOF — offset beyond the object
+                    return false; 
                 state.Position += (ulong)fetched;
             }
             return true;
         }
 
-        // =========================================================================
-        // The WPD interface layer — wpd.h's hand-declared interfaces in C# form:
-        // the Vtbl slot classes at the top of this file name every SDK slot in
-        // declaration order; each wrapper below binds its slot's delegate and
-        // invokes it through the object pointer. The runtime plumbing (the five
-        // exports in Com below) is separate, exactly like PIA's
-        // platform/kernel/windows/com.{h,cc} split.
-        // =========================================================================
 
         private static T Bind<T>(IntPtr comObject, int slot) where T : class
         {
@@ -1426,8 +1331,6 @@ namespace CSharpAgent
             return Marshal.GetDelegateForFunctionPointer(function, typeof(T)) as T;
         }
 
-        // SafeRelease's shared core: Release is IUnknown slot 2 in EVERY vtable
-        // and takes only self, so one delegate serves all interfaces.
         [UnmanagedFunctionPointer(CallingConvention.StdCall)]
         private delegate uint ReleaseDelegate(IntPtr self);
 
@@ -1477,7 +1380,7 @@ namespace CSharpAgent
             var hr = getFriendly(manager, deviceId, IntPtr.Zero, ref size);
             if (hr < 0 || size == 0)
                 return null;
-            if (size > 128) size = 128;   // the reference's 128-WCHAR name buffer
+            if (size > 128) size = 128;
             var buffer = Marshal.AllocHGlobal((int)(size * 2 + 2));
             try
             {
@@ -1619,9 +1522,6 @@ namespace CSharpAgent
             return (int)read;
         }
 
-        /// <summary>IStream::Seek(absolute, STREAM_SEEK_SET) — also the
-        /// seekability probe (a failed probe marks the stream sequential-only;
-        /// the position is reset to 0 either way before use).</summary>
         private static bool StreamSeek(IntPtr stream, ulong absoluteOffset)
         {
             ulong newPosition;
@@ -1629,12 +1529,7 @@ namespace CSharpAgent
                 (stream, (long)absoluteOffset, StreamSeekSet, out newPosition) == 0;
         }
 
-        // =========================================================================
-        // Com — the port of platform/kernel/windows/com.{h,cc}: COM runtime
-        // plumbing ONLY (the five exports the WPD layer needs). Every method
-        // resolves its export per call — combase.dll first, ole32.dll fallback —
-        // nothing cached, no static state, no import table.
-        // =========================================================================
+   
 
         private static class Com
         {
@@ -1654,9 +1549,6 @@ namespace CSharpAgent
             [UnmanagedFunctionPointer(CallingConvention.StdCall)]
             private delegate int PropVariantClearDelegate(IntPtr variant);
 
-            /// <summary>ResolveComExport — per call: combase.dll (Windows 7+)
-            /// first, then the ole32.dll fallback. No caching — the address is
-            /// re-walked on every use.</summary>
             private static T Resolve<T>(string export) where T : class
             {
                 var d = PebWalker.ResolveDelegate<T>("combase.dll", export);
@@ -1665,14 +1557,11 @@ namespace CSharpAgent
                 return d;
             }
 
-            /// <summary>Initializes COM for the calling thread — S_OK and S_FALSE
-            /// are both success (S_FALSE: already initialized); each success owes
-            /// exactly one Uninitialize().</summary>
             internal static bool Initialize()
             {
                 var fn = Resolve<CoInitializeExDelegate>("CoInitializeEx");
                 if (fn == null)
-                    return false;   // E_FAIL: no COM runtime export
+                    return false;
                 var hr = fn(IntPtr.Zero, CoinitMultithreaded);
                 return hr == SOk || hr == SFalse;
             }
@@ -1701,9 +1590,6 @@ namespace CSharpAgent
                     fn(pv);
             }
 
-            /// <summary>Clears a PROPVARIANT's payload — VT_FILETIME/VT_EMPTY
-            /// clear harmlessly; a schema-violating driver that returned a
-            /// string/blob for a date property must not leak.</summary>
             internal static void PropVariantClear(IntPtr variant)
             {
                 var fn = Resolve<PropVariantClearDelegate>("PropVariantClear");

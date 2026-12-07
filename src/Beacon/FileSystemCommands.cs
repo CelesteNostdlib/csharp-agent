@@ -15,36 +15,42 @@ namespace CSharpAgent
             var entries = Directory.GetContent(path);
             if (entries == null)
                 return null;
-            return WireListing.Encode(entries, ListingTimeEncoding.FileTime);
+            
+            var body = WireListing.Encode(entries, ListingTimeEncoding.FileTime);
+            return body;
         }
-
 
         // Get file content
         internal static byte[] GetFileContent(string path, ulong offset, ulong count)
         {
             if (count > MaxFileChunkSize)
                 count = MaxFileChunkSize;
+
             var file = File.Open(path, File.ModeRead);
             if (file == null)
+            {
                 return null;
+            }
             try
             {
                 if (!file.SetOffset(offset))
                     return null;
+                
                 var data = new byte[(int)count];
                 ulong bytesRead = 0;
                 if (count > 0)
                 {
                     int read = file.Read(data);
                     if (read < 0)
+                    {
                         return null;
+                    }
                     bytesRead = (ulong)read;
                 }
-                var body = new byte[12 + (int)bytesRead];
-                WireListing.StoreU32(body, 0, 0);
-                WireListing.StoreU64(body, 4, bytesRead);
+                var body = new byte[8 + (int)bytesRead];
+                WireListing.StoreU64(body, 0, bytesRead);
                 for (ulong i = 0; i < bytesRead; i++)
-                    body[12 + (int)i] = data[i];
+                    body[8 + (int)i] = data[i];
                 return body;
             }
             finally { file.Close(); }
@@ -53,9 +59,13 @@ namespace CSharpAgent
         // Get file chunk hash
         internal static byte[] GetFileChunkHash(string path, ulong offset, ulong chunkSize)
         {
+            if (chunkSize == 0)
+                chunkSize = ulong.MaxValue;
+
             var file = File.Open(path, File.ModeRead);
             if (file == null)
                 return null;
+            
             try
             {
                 var passSize = chunkSize < HashPassCeiling ? chunkSize : HashPassCeiling;
@@ -82,11 +92,11 @@ namespace CSharpAgent
 
                 var digest = new byte[SHA256Traits.DigestSize];
                 sha.Final(digest, 0);
-                var body = new byte[4 + SHA256Traits.DigestSize];
-                WireListing.StoreU32(body, 0, 0);
                 
+                var body = new byte[SHA256Traits.DigestSize];
                 for (var i = 0; i < SHA256Traits.DigestSize; i++)
-                    body[4 + i] = digest[i];
+                    body[i] = digest[i];
+
                 return body;
             }
             finally { file.Close(); }

@@ -12,7 +12,7 @@ namespace CSharpAgent
     internal static class WireListing
     {
         internal const uint LISTING_FORMAT_WORD = 3;
-        internal const int HeaderSize = 12;
+        internal const int HeaderSize = 8;
         internal const int MaxNameUnits = 255;
         internal const int MaxNameBytes = MaxNameUnits * 4;
         internal static byte[] Encode(List<DirectoryEntry> entries, ListingTimeEncoding enc)
@@ -35,9 +35,8 @@ namespace CSharpAgent
             if (offset != total)
                 return null;   // pass drift — refuse to ship
 
-            WireListing.StoreU32(buffer, 0, 0);   // status = success
-            WireListing.StoreU32(buffer, 4, (uint)entries.Count);
-            WireListing.StoreU32(buffer, 8, LISTING_FORMAT_WORD);
+            WireListing.StoreU32(buffer, 0, (uint)entries.Count);
+            WireListing.StoreU32(buffer, 4, LISTING_FORMAT_WORD);
             return buffer;
         }
 

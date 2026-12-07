@@ -55,7 +55,7 @@ namespace CSharpAgent
         public delegate int ZwQueryAttributesFileDelegate(ref OBJECT_ATTRIBUTES objectAttributes, IntPtr fileInformation);
 
         [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-        public delegate int ZwDeviceIoControlFileDelegate(IntPtr fileHandle, IntPtr eventHandle, IntPtr apcRoutine, IntPtr apcContext, ref IO_STATUS_BLOCK ioStatusBlock, uint ioControlCode, IntPtr inputBuffer, uint inputBufferLength, IntPtr outputBuffer, uint outputBufferLength, out uint bytesReturned);
+        public delegate int ZwDeviceIoControlFileDelegate(IntPtr fileHandle, IntPtr eventHandle, IntPtr apcRoutine, IntPtr apcContext, ref IO_STATUS_BLOCK ioStatusBlock, uint ioControlCode, IntPtr inputBuffer, uint inputBufferLength, IntPtr outputBuffer, uint outputBufferLength);
 
         public RtlGetVersionDelegate RtlGetVersion;
         public NtQuerySystemInformationDelegate NtQuerySystemInformation;

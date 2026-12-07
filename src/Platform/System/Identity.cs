@@ -12,7 +12,25 @@ namespace CSharpAgent
     // X-Client-Features carries ONLY the UpgradeNative bit (category 4 → 1000000000000000).
     internal static class Identity
     {
-        internal const string Capabilities = "1000000000000000";
+        internal const int CategoryFileSystem = 1;   
+        internal const int CategoryUpgradeNative = 4; 
+        private static void SetCapability(byte[] bits, int category)
+        {
+            bits[category / 8] |= (byte)(1u << (category % 8));
+        }
+
+        internal static string BuildCapabilityMask()
+        {
+            var bits = new byte[8];
+            SetCapability(bits, CategoryFileSystem);
+            SetCapability(bits, CategoryUpgradeNative);
+            var hex = "";
+            for (var i = 0; i < 8; i++)
+                hex += bits[i].ToString("X2");
+            return hex;
+        }
+
+        internal static readonly string Capabilities = BuildCapabilityMask();
         internal const int BreedId = 2;
 
         // A RANDOM per-RUNTIME key — NOT identity. A fresh value on every process launch

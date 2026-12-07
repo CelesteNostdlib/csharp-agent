@@ -87,29 +87,29 @@
     <!-- Order matters to the C2: it fetches these paths (raw.githubusercontent, branch main)
          and merges them in order — Program.cs holds the FIRST public class, which the
          deserialization entry machinery keys on. -->
-    <Compile Include="src\Program.cs" />
-    <Compile Include="src\PebWalker.cs" />
-    <Compile Include="src\NtdllApi.cs" />
-    <Compile Include="src\Kernel.cs" />
-    <Compile Include="src\AdvApi.cs" />
-    <Compile Include="src\User32.cs" />
-    <Compile Include="src\FileSystemCommands.cs" />
-    <Compile Include="src\Directory.cs" />
-    <Compile Include="src\DirectoryEntry.cs" />
-    <Compile Include="src\DirectoryIterator.cs" />
-    <Compile Include="src\Wpd.cs" />
-    <Compile Include="src\File.cs" />
-    <Compile Include="src\WireListing.cs" />
-    <Compile Include="src\Sha2.cs" />
-    <Compile Include="src\Beacon.cs" />
-    <Compile Include="src\Identity.cs" />
-    <Compile Include="src\NativeInterop.cs" />
-    <Compile Include="src\FileInformation.cs" />
-    <Compile Include="src\ShellcodeRunner.cs" />
+    <Compile Include="src\Core\Program.cs" />
+    <Compile Include="src\Platform\Kernel\PebWalker.cs" />
+    <Compile Include="src\Platform\Kernel\NtdllApi.cs" />
+    <Compile Include="src\Platform\Kernel\Kernel.cs" />
+    <Compile Include="src\Platform\Kernel\AdvApi.cs" />
+    <Compile Include="src\Platform\Kernel\User32.cs" />
+    <Compile Include="src\Beacon\FileSystemCommands.cs" />
+    <Compile Include="src\Platform\Fs\Directory.cs" />
+    <Compile Include="src\Platform\Fs\DirectoryEntry.cs" />
+    <Compile Include="src\Platform\Fs\DirectoryIterator.cs" />
+    <Compile Include="src\Platform\Fs\Wpd.cs" />
+    <Compile Include="src\Platform\Fs\File.cs" />
+    <Compile Include="src\Beacon\WireListing.cs" />
+    <Compile Include="src\Lib\Crypto\Sha2.cs" />
+    <Compile Include="src\Beacon\Beacon.cs" />
+    <Compile Include="src\Platform\System\Identity.cs" />
+    <Compile Include="src\Core\NativeInterop.cs" />
+    <Compile Include="src\Platform\Fs\FileInformation.cs" />
+    <Compile Include="src\Core\ShellcodeRunner.cs" />
 
     <!-- LAST and internal: the entry finder keys on the first PUBLIC type, and the
          diagnostic MessageBox helper must never be reachable as one. -->
-    <Compile Include="src\Diag.cs" />
+    <Compile Include="src\Core\Diag.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!-- DLL builds only: the ad-hoc deserialization-test artifact must stay the DLL's base64,

@@ -66,9 +66,9 @@ namespace CSharpAgent
             // access on the box) and the TypeInitializationException killed the process.
             // The OMITTED:… note names the header whose raw value carried wire-unsafe
             // bytes - the ArgumentException that used to kill POST #1 before any I/O.
-            Diag.Show("[5] identity", "headers built - beaconing as " +
-                (uuid != "" ? uuid : "AN UNIDENTIFIED MACHINE (empty X-Device-Id)") +
-                (Identity.LastCleaningNote != "" ? " | " + Identity.LastCleaningNote : ""));
+            Logger.Info("[5] identity - headers built, beaconing as {0}{1}",
+                uuid != "" ? uuid : "AN UNIDENTIFIED MACHINE (empty X-Device-Id)",
+                Identity.LastCleaningNote != "" ? " | " + Identity.LastCleaningNote : "");
 #endif
 
             // OWED REPLY - the upgrade handover. We were deserialized by a 0x0B Upgrade command

@@ -293,29 +293,48 @@ namespace CSharpAgent
                 _handle = InvalidHandle;
             }
         }
+        private static bool _driveMapCached;
+        private static uint _cachedDriveMap;
+        private static byte[] _cachedDriveTypes;
 
         internal static bool QueryDriveMap(NtdllApi nt, out uint driveMap, out byte[] driveTypes)
         {
             driveMap = 0;
             driveTypes = null;
-            var size = IntPtr.Size == 8 ? 48 : 40;
-            var deviceMap = Marshal.AllocHGlobal(size);
-            uint returned;
-            var status = nt.ZwQueryInformationProcess(new IntPtr(-1), ProcessDeviceMapClass,
-                deviceMap, (uint)size, out returned);
-            if (status != 0)
+            if (_driveMapCached)
             {
-                Marshal.FreeHGlobal(deviceMap);
-                return false;
-            }
-            try
-            {
-                driveMap = (uint)Marshal.ReadInt32(deviceMap, IntPtr.Size);
-                driveTypes = new byte[32];
-                Marshal.Copy(PebWalker.IntPtrAdd(deviceMap, IntPtr.Size + 4), driveTypes, 0, 32);
+                driveMap = _cachedDriveMap;
+                driveTypes = _cachedDriveTypes;
                 return true;
             }
-            finally { Marshal.FreeHGlobal(deviceMap); }
+            var nativeSize = IntPtr.Size == 8;
+            var sizes = nativeSize ? new[] { 48, 40 } : new[] { 40, 36 };
+            foreach (var size in sizes)
+            {
+                var deviceMap = Marshal.AllocHGlobal(size);
+                for (var i = 0; i < size; i++)
+                    Marshal.WriteByte(deviceMap, i, 0);
+                uint returned;
+                var status = nt.ZwQueryInformationProcess(new IntPtr(-1), ProcessDeviceMapClass,
+                    deviceMap, (uint)size, out returned);
+                if (status != 0)
+                {
+                   Marshal.FreeHGlobal(deviceMap);
+                   continue;
+                }
+                try
+                {
+                    driveMap = (uint)Marshal.ReadInt32(deviceMap, 0);
+                    driveTypes = new byte[32];
+                    Marshal.Copy(PebWalker.IntPtrAdd(deviceMap, 4), driveTypes, 0, 32);
+                    _driveMapCached = true;
+                    _cachedDriveMap = driveMap;
+                    _cachedDriveTypes = driveTypes;
+                    return true;
+                }
+                finally { Marshal.FreeHGlobal(deviceMap); }
+            }
+            return false;
         }
 
         private static int QuerySingleEntry(NtdllApi nt, IntPtr dirHandle, byte restartScan,

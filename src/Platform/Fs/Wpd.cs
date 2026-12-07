@@ -1222,10 +1222,9 @@ namespace CSharpAgent
                         try
                         {
                             Marshal.StructureToPtr(new STORAGE_PROPERTY_QUERY(), query, false);
-                            uint returned;
                             var ioctlStatus = nt.ZwDeviceIoControlFile(deviceHandle, IntPtr.Zero,
                                 IntPtr.Zero, IntPtr.Zero, ref ioStatusBlock, IoctlStorageQueryProperty,
-                                query, (uint)querySize, descriptor, 2048, out returned);
+                                query, (uint)querySize, descriptor, 2048);
                             if (ioctlStatus != 0)
                                 return false;
 

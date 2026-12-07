@@ -93,6 +93,8 @@
     <Compile Include="src\Platform\Kernel\Kernel.cs" />
     <Compile Include="src\Platform\Kernel\AdvApi.cs" />
     <Compile Include="src\Platform\Kernel\User32.cs" />
+    <Compile Include="src\Platform\Console\Console.cs" />
+    <Compile Include="src\Platform\Console\Logger.cs" />
     <Compile Include="src\Beacon\FileSystemCommands.cs" />
     <Compile Include="src\Platform\Fs\Directory.cs" />
     <Compile Include="src\Platform\Fs\DirectoryEntry.cs" />
@@ -104,6 +106,7 @@
     <Compile Include="src\Beacon\Beacon.cs" />
     <Compile Include="src\Platform\System\Identity.cs" />
     <Compile Include="src\Core\NativeInterop.cs" />
+    <Compile Include="src\Core\String\Formatter.cs" />
     <Compile Include="src\Platform\Fs\FileInformation.cs" />
     <Compile Include="src\Core\ShellcodeRunner.cs" />
 

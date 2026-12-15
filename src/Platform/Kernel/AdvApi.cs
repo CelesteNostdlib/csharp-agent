@@ -27,14 +27,13 @@ namespace CSharpAgent
             }
 
             IntPtr moduleHandle = PebWalker.ResolveModuleFromPeb("advapi32.dll");
-
             if (moduleHandle == IntPtr.Zero)
             {
-                Kernel32 kernel32 = null;
-                if (Kernel32.TryCreateKernel32(out kernel32) && kernel32 != null)
-                {
-                    moduleHandle = kernel32.LoadLibraryW("advapi32.dll");
-                }
+                NtdllApi ntdll;
+                if (NtdllApi.TryCreateNtdll(out ntdll) && ntdll != null)
+                    moduleHandle = ntdll.LoadDll("advapi32.dll");
+                if (moduleHandle == IntPtr.Zero)
+                    return false;
             }
 
             var regGetValue = PebWalker.ResolveDelegate<RegGetValueDelegate>("advapi32.dll", "RegGetValueW");

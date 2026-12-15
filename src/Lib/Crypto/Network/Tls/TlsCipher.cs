@@ -22,22 +22,14 @@ namespace CSharpAgent
         }
 
         // TLS 1.3 HKDF labels (RFC 8446 section 7.1)
-        private static readonly byte[] ServerKeyApp = Ascii("s ap traffic");
-        private static readonly byte[] ServerKeyHs = Ascii("s hs traffic");
-        private static readonly byte[] ClientKeyApp = Ascii("c ap traffic");
-        private static readonly byte[] ClientKeyHs = Ascii("c hs traffic");
-        private static readonly byte[] DerivedLabel = Ascii("derived");
-        private static readonly byte[] KeyLabel = Ascii("key");
-        private static readonly byte[] IvLabel = Ascii("iv");
-        private static readonly byte[] FinishedLabel = Ascii("finished");
-
-        private static byte[] Ascii(string s)
-        {
-            var b = new byte[s.Length];
-            for (var i = 0; i < s.Length; i++)
-                b[i] = (byte)s[i];
-            return b;
-        }
+        private static readonly byte[] ServerKeyApp = StringUtility.Ascii("s ap traffic");
+        private static readonly byte[] ServerKeyHs = StringUtility.Ascii("s hs traffic");
+        private static readonly byte[] ClientKeyApp = StringUtility.Ascii("c ap traffic");
+        private static readonly byte[] ClientKeyHs = StringUtility.Ascii("c hs traffic");
+        private static readonly byte[] DerivedLabel = StringUtility.Ascii("derived");
+        private static readonly byte[] KeyLabel = StringUtility.Ascii("key");
+        private static readonly byte[] IvLabel = StringUtility.Ascii("iv");
+        private static readonly byte[] FinishedLabel = StringUtility.Ascii("finished");
 
         private int cipherCount;              // Number of supported ciphers
         private ulong clientSeqNum;            // Client sequence number

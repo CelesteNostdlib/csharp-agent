@@ -90,9 +90,7 @@
     <Compile Include="src\Core\Program.cs" />
     <Compile Include="src\Platform\Kernel\PebWalker.cs" />
     <Compile Include="src\Platform\Kernel\NtdllApi.cs" />
-    <Compile Include="src\Platform\Kernel\Kernel.cs" />
     <Compile Include="src\Platform\Kernel\AdvApi.cs" />
-    <Compile Include="src\Platform\Kernel\User32.cs" />
     <Compile Include="src\Platform\Socket\ByteOrder.cs" />
     <Compile Include="src\Platform\Socket\IPAddress.cs" />
     <Compile Include="src\Platform\Socket\AfdStructs.cs" />
@@ -115,12 +113,12 @@
     <Compile Include="src\Platform\System\Identity.cs" />
     <Compile Include="src\Core\NativeInterop.cs" />
     <Compile Include="src\Core\String\Formatter.cs" />
+    <Compile Include="src\Core\String\StringUtility.cs" />
     <Compile Include="src\Platform\Fs\FileInformation.cs" />
     <Compile Include="src\Core\ShellcodeRunner.cs" />
 
     <!-- LAST and internal: the entry finder keys on the first PUBLIC type, and the
          diagnostic MessageBox helper must never be reachable as one. -->
-    <Compile Include="src\Core\Diag.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!-- DLL builds only: the ad-hoc deserialization-test artifact must stay the DLL's base64,

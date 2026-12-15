@@ -156,7 +156,7 @@ namespace CSharpAgent
             int extSizeIndex = sendBuffer.AppendSize(2);
             Logger.Debug("Appending ClientHello with extension size index: {0}", extSizeIndex);
             AppendU16BE(sendBuffer, EXT_SERVER_NAME);
-            var hostBytes = Ascii(host);
+            var hostBytes = StringUtility.Ascii(host);
             int hostLen = hostBytes.Length;
             Logger.Debug("Appending ClientHello with host length: {0}", hostLen);
             AppendU16BE(sendBuffer, hostLen + 5);
@@ -234,14 +234,6 @@ namespace CSharpAgent
             sendBuffer.GetBuffer()[handshakeSizeIndex + 2] = (byte)(handshakeSize >> 8);
 
             return SendPacket(CONTENT_HANDSHAKE, 0x303, sendBuffer);
-        }
-
-        private static byte[] Ascii(string s)
-        {
-            var b = new byte[s.Length];
-            for (var i = 0; i < s.Length; i++)
-                b[i] = (byte)s[i];
-            return b;
         }
 
         // Send a Client Finished message to complete the TLS handshake

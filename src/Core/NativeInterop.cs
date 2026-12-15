@@ -101,4 +101,34 @@ namespace CSharpAgent
         internal const int FileDispositionInformation = 13;
         internal const int FilePositionInformation = 14;
     }
+
+    public enum SYSTEM_FIRMWARE_TABLE_ACTION : uint
+    {
+        SystemFirmwareTable_Enumerate = 0,
+        SystemFirmwareTable_Get = 1
+    }
+    
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct SYSTEM_FIRMWARE_TABLE_INFORMATION
+    {
+        public uint ProviderSignature;
+        public SYSTEM_FIRMWARE_TABLE_ACTION Action;
+        public uint TableID;
+        public uint TableBufferLength;
+        public byte TableBuffer;
+    }
+
+    [StructLayout(LayoutKind.Explicit)]
+    public struct LARGE_INTEGER
+    {
+        [FieldOffset(0)]
+        public uint LowPart;
+
+        [FieldOffset(4)]
+        public int HighPart;
+
+        [FieldOffset(0)]
+        public long QuadPart;
+    }
 }

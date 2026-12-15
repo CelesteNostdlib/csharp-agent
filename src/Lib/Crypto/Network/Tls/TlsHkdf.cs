@@ -4,15 +4,7 @@ namespace CSharpAgent
 {
     internal static class TlsHkdf
     {
-        private static readonly byte[] LabelPrefix = Ascii("tls13 ");
-
-        private static byte[] Ascii(string s)
-        {
-            var b = new byte[s.Length];
-            for (var i = 0; i < s.Length; i++)
-                b[i] = (byte)s[i];
-            return b;
-        }
+        private static readonly byte[] LabelPrefix = StringUtility.Ascii("tls13 ");
 
         private static int Label(byte[] label, byte[] data, int dataOffset, int dataLength, byte[] hkdfLabel, int hkdfLabelOffset, ushort length)
         {

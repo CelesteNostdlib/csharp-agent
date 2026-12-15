@@ -61,7 +61,7 @@ namespace CSharpAgent
                 return new File(IntPtr.Zero, streamSize, true, stream);
             }
 
-            if ((flags & ~(ModeRead | ModeBinary)) != 0)
+            if ((flags & ~(ModeRead | ModeWrite | ModeAppend | ModeCreate | ModeTruncate | ModeBinary)) != 0)
                 return null;
 
             NtdllApi nt;
@@ -285,9 +285,24 @@ namespace CSharpAgent
             NtdllApi nt;
             if (!NtdllApi.TryCreateNtdll(out nt))
                 return -1;
+            
+            IntPtr pIosb = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(IO_STATUS_BLOCK)));
+            IntPtr pBuffer = Marshal.AllocHGlobal(buffer.Length);
+            int status;
+            try
+            {
+                Marshal.StructureToPtr(ioStatusBlock, pIosb, false);
+                Marshal.Copy(buffer, 0, pBuffer, buffer.Length);
 
-            var status = nt.ZwWriteFile(_handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero,
-                ref ioStatusBlock, buffer, (uint)buffer.Length, IntPtr.Zero, IntPtr.Zero);
+                status = nt.ZwWriteFile(_handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, pIosb, pBuffer, (uint)buffer.Length, IntPtr.Zero, IntPtr.Zero);
+
+                ioStatusBlock = (IO_STATUS_BLOCK)Marshal.PtrToStructure(pIosb, typeof(IO_STATUS_BLOCK));
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(pBuffer);
+                Marshal.FreeHGlobal(pIosb);
+            }
 
             if (status != 0)
                 return -1; 

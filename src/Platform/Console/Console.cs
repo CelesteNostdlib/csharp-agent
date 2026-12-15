@@ -23,26 +23,17 @@ namespace CSharpAgent
 
             var standardOutput = Marshal.ReadIntPtr(parameters, StandardOutputOffset);
 
-            NtdllApi nt;
-            if (!NtdllApi.TryCreateNtdll(out nt))
+            IntPtr pMessage = Marshal.AllocHGlobal(message.Length);
+            Marshal.Copy(message, 0, pMessage, message.Length);
+
+            UIntPtr written;
+            bool success = NtdllApi.WriteFile(standardOutput, pMessage, length, out written, IntPtr.Zero);
+
+            Marshal.FreeHGlobal(pMessage);
+
+            if (!success)
                 return 0;
-
-            var statusBlock = new IO_STATUS_BLOCK();
-            var result = nt.ZwWriteFile(standardOutput, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero,
-                ref statusBlock, message, length, IntPtr.Zero, IntPtr.Zero);
-
-            if (result != 0)
-            {
-                Kernel32 k;
-                if (!Kernel32.TryCreateKernel32(out k))
-                    return 0;
-
-                uint written;
-                if (k.WriteFile(standardOutput, message, length, out written, IntPtr.Zero) == 0)
-                    return 0;
-                return written;
-            }
-            return (uint)statusBlock.Information.ToInt64();
+            return (uint)written.ToUInt64();
         }
 
         public static uint Write(string text)

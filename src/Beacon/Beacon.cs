@@ -97,7 +97,7 @@ namespace CSharpAgent
                     catch (Exception ex)
                     {
                         Logger.Error("[exit] POST #{0} threw - {1} | no inner chain, died before any bytes hit the wire = request SETUP (a header value - see [5]); " +
-                            "SecureChannelFailure = the TLS mask/schannel brick", post, Diag.Describe(ex));
+                            "SecureChannelFailure = the TLS mask/schannel brick", post, ex.Message);
                         Log("beacon failed - stopping");
                         return;
                     }
@@ -243,7 +243,7 @@ namespace CSharpAgent
 #if DEBUG
                 catch (Exception ex)
                 {
-                    Logger.Error("[exit] 0x0C failed {0}", Diag.Describe(ex));
+                    Logger.Error("[exit] 0x0C failed {0}", ex.Message);
                     return Reply(1, corrId);
                 }
 #else
@@ -291,7 +291,7 @@ namespace CSharpAgent
                 catch (Exception ex)
                 {
 #if DEBUG
-                    Logger.Error("[exit] fs 0x0{0} threw {1}", command[0], Diag.Describe(ex));
+                    Logger.Error("[exit] fs 0x0{0} threw {1}", command[0], ex.Message);
 #endif
                     return Reply(1, corrId);
                 }

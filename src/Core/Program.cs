@@ -46,7 +46,7 @@ namespace CSharpAgent
             var beaconUrl = Environment.GetEnvironmentVariable("H_URL");
             if (string.IsNullOrEmpty(beaconUrl))
             {
-                Logger.Info("[exit] no H_URL — nothing to beacon, returning. Launch from a shell that has it: set H_URL=https://<relay>/ && csharp-agent-<net2>-<arch>.exe");
+                Logger.Info("[exit] no H_URL — nothing to beacon, returning. Launch from a shell that has it: set H_URL=ws://<relay>/ && csharp-agent-<net2>-<arch>.exe");
                 return;
             }
 

@@ -1,3 +1,5 @@
+using System;
+
 namespace CSharpAgent
 {
     internal interface IByteChannel
@@ -17,5 +19,25 @@ namespace CSharpAgent
     internal interface INameResolver
     {
         bool TryResolve(string host, int timeoutMs, out IPAddress address);
+    }
+
+    internal struct Deadline
+    {
+        private int _end;
+
+        internal static Deadline FromNow(int timeoutMs)
+        {
+            Deadline deadline = new Deadline();
+            deadline._end = unchecked(Environment.TickCount + timeoutMs);
+            if (deadline._end == 0) deadline._end = -1;
+            return deadline;
+        }
+
+        internal int RemainingMs()
+        {
+            if (_end == 0) return 0;
+            int left = unchecked(_end - Environment.TickCount);
+            return left < 0 ? 0 : left;
+        }
     }
 }

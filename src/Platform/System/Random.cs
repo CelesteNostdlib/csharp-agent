@@ -6,21 +6,12 @@ namespace CSharpAgent
     {
         private ulong state;
 
-        internal const int Max = 0x7FFFFFFF;
-
         internal Prng()
         {
             state = 0;
         }
 
-        internal Prng(ulong seed)
-        {
-            state = seed;
-        }
-
         internal void Seed(ulong seed) { state = seed; }
-
-        internal bool IsSeeded() { return state != 0; }
 
         internal int Get()
         {

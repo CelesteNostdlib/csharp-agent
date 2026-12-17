@@ -52,10 +52,11 @@ namespace CSharpAgent
         {
             address = null;
             if (host == null) return false;
-            if (NetPrimitives.IsIPv4Text(host))
+            IPAddress literal = IPAddress.FromString(host);
+            if (literal != null)
             {
-                address = IPAddress.FromString(host);
-                return address != null;
+                address = literal;
+                return true;
             }
             string name;
             if (DnsCodec.Normalize(host, out name) != NetError.Ok) return false;

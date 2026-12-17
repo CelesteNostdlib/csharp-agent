@@ -34,10 +34,10 @@ namespace CSharpAgent
             labels[at++] = 0;
             query = new byte[HeaderBytes + at + 4];
             query[2] = 0x01;
-            NetPrimitives.WriteUInt16(query, 4, 1);
+            BinaryWriter.WriteU16BE(query, 4, 1);
             Buffer.BlockCopy(labels, 0, query, HeaderBytes, at);
-            NetPrimitives.WriteUInt16(query, HeaderBytes + at, TypeAddress);
-            NetPrimitives.WriteUInt16(query, HeaderBytes + at + 2, ClassIn);
+            BinaryWriter.WriteU16BE(query, HeaderBytes + at, TypeAddress);
+            BinaryWriter.WriteU16BE(query, HeaderBytes + at + 2, ClassIn);
             return NetError.Ok;
         }
 
@@ -48,12 +48,12 @@ namespace CSharpAgent
             if (Normalize(name, out host) != NetError.Ok) return NetError.Malformed;
             if (message == null || message.Length < HeaderBytes) return NetError.Malformed;
             if (message.Length > MaxMessageBytes) return NetError.TooLarge;
-            int flags = NetPrimitives.ReadUInt16(message, 2);
+            int flags = BinaryReader.ReadU16BE(message, 2);
             if ((flags & 0x8000) == 0 || (flags & 0x7800) != 0) return NetError.Malformed;
             if ((flags & 0x0200) != 0) return NetError.Truncated;
             if ((flags & 0x000F) != 0) return NetError.Refused;
-            int questions = NetPrimitives.ReadUInt16(message, 4);
-            int answers = NetPrimitives.ReadUInt16(message, 6);
+            int questions = BinaryReader.ReadU16BE(message, 4);
+            int answers = BinaryReader.ReadU16BE(message, 6);
             if (questions == 0) return NetError.Malformed;
             string asked = host.ToLowerInvariant() + ".";
             int at = HeaderBytes;
@@ -66,7 +66,7 @@ namespace CSharpAgent
                 if (i == 0)
                 {
                     if (!string.Equals(question, asked, StringComparison.Ordinal)) return NetError.Malformed;
-                    if (NetPrimitives.ReadUInt16(message, at) != TypeAddress || NetPrimitives.ReadUInt16(message, at + 2) != ClassIn) return NetError.Malformed;
+                    if (BinaryReader.ReadU16BE(message, at) != TypeAddress || BinaryReader.ReadU16BE(message, at + 2) != ClassIn) return NetError.Malformed;
                 }
                 at += 4;
             }
@@ -82,11 +82,11 @@ namespace CSharpAgent
                 NetError code = ReadName(message, at, out at, out owner);
                 if (code != NetError.Ok) return code;
                 if (at + 10 > message.Length) return NetError.Malformed;
-                int type = NetPrimitives.ReadUInt16(message, at);
-                int length = NetPrimitives.ReadUInt16(message, at + 8);
+                int type = BinaryReader.ReadU16BE(message, at);
+                int length = BinaryReader.ReadU16BE(message, at + 8);
                 at += 10;
                 if (at + length > message.Length) return NetError.Malformed;
-                bool ours = NetPrimitives.ReadUInt16(message, at - 8) == ClassIn;
+                bool ours = BinaryReader.ReadU16BE(message, at - 8) == ClassIn;
                 if (ours && type == TypeAddress && length == 4)
                 {
                     addressOwners.Add(owner);
@@ -116,7 +116,7 @@ namespace CSharpAgent
             {
                 if (!owners.Contains(addressOwners[i])) continue;
                 int where = addresses[i];
-                uint value = NetPrimitives.ReadUInt32(message, where);
+                uint value = BinaryReader.ReadU32BE(message, where);
                 if (!IsCallable(value)) continue;
                 address = IPAddress.FromIPv4(value);
                 return NetError.Ok;

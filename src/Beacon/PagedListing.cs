@@ -94,14 +94,14 @@ namespace CSharpAgent
                     if (blockLength < 5)
                         return false;
                     request.Block = ListingBlock.Open;
-                    request.MaxEntries = BitConverter.ToUInt32(bytes, block + 1);
+                    request.MaxEntries = BinaryReader.ReadU32(bytes, block + 1);
                     return true;
                 case (byte)ListingBlock.Next:
                 case (byte)ListingBlock.Close:
                     if (blockLength < 9)
                         return false;
                     request.Block = (ListingBlock)bytes[block];
-                    request.Cursor = BitConverter.ToUInt64(bytes, block + 1);
+                    request.Cursor = BinaryReader.ReadU64(bytes, block + 1);
                     return true;
                 default:
                     request.Block = (ListingBlock)bytes[block];
@@ -171,10 +171,10 @@ namespace CSharpAgent
             page.Count = count;
             page.HasMore = !complete;
             byte[] frame = stream.ToArray();
-            WireListing.StoreU32(frame, 0, count);
-            WireListing.StoreU32(frame, 4, PageFormatWord);
-            WireListing.StoreU64(frame, 8, listing.Cursor);
-            WireListing.StoreU32(frame, 16, complete ? 0 : PageHasMore);
+            BinaryWriter.WriteU32(frame, 0, count);
+            BinaryWriter.WriteU32(frame, 4, PageFormatWord);
+            BinaryWriter.WriteU64(frame, 8, listing.Cursor);
+            BinaryWriter.WriteU32(frame, 16, complete ? 0 : PageHasMore);
             return frame;
         }
 
@@ -185,8 +185,8 @@ namespace CSharpAgent
         {
             int entries = page.Length - HeaderSize;
             byte[] whole = new byte[WireListing.HeaderSize + entries];
-            WireListing.StoreU32(whole, 0, BitConverter.ToUInt32(page, 0));
-            WireListing.StoreU32(whole, 4, WireListing.LISTING_FORMAT_WORD);
+            BinaryWriter.WriteU32(whole, 0, BinaryReader.ReadU32(page, 0));
+            BinaryWriter.WriteU32(whole, 4, WireListing.LISTING_FORMAT_WORD);
             Buffer.BlockCopy(page, HeaderSize, whole, WireListing.HeaderSize, entries);
             return whole;
         }

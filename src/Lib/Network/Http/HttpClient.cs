@@ -25,12 +25,8 @@ namespace CSharpAgent
             if (connector == null) return NetError.Malformed;
 
             Deadline budget = Deadline.FromNow(timeoutMs);
-            IPAddress address;
-            if (NetPrimitives.IsIPv4Text(parsed.Host))
-            {
-                address = IPAddress.FromString(parsed.Host);
-            }
-            else if (resolver == null || !resolver.TryResolve(parsed.Host, budget.RemainingMs(), out address))
+            IPAddress address = IPAddress.FromString(parsed.Host);
+            if (address == null && (resolver == null || !resolver.TryResolve(parsed.Host, budget.RemainingMs(), out address)))
             {
                 return NetError.ResolveFailed;
             }

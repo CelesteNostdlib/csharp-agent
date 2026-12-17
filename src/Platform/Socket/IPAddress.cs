@@ -2,7 +2,7 @@ using System;
 
 namespace CSharpAgent
 {
-    internal sealed class IPAddress
+    public class IPAddress
     {
         internal enum IPVersion : byte
         {
@@ -32,13 +32,6 @@ namespace CSharpAgent
         internal static IPAddress FromIPv4(uint ipv4Address)
         {
             return new IPAddress(ipv4Address);
-        }
-
-        internal static IPAddress FromIPv6(byte[] ipv6Address)
-        {
-            if (ipv6Address == null || ipv6Address.Length != 16)
-                return null;
-            return new IPAddress(ipv6Address);
         }
 
         internal static IPAddress LocalHost(bool ipv6)
@@ -307,19 +300,9 @@ namespace CSharpAgent
             return _version == IPVersion.IPv4 || _version == IPVersion.IPv6;
         }
 
-        internal bool IsIPv4()
-        {
-            return _version == IPVersion.IPv4;
-        }
-
         internal bool IsIPv6()
         {
             return _version == IPVersion.IPv6;
-        }
-
-        internal IPVersion GetVersion()
-        {
-            return _version;
         }
 
         internal uint ToIPv4()

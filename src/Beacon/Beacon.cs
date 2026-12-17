@@ -5,13 +5,19 @@ namespace CSharpAgent
 {
     internal static class Beacon
     {
-        private const int ConnectTimeoutMs = 30000; // TCP connect + upgrade round trip
+        /// <summary>One clock for a whole dial (<see cref="DialPlan.DialBudgetMs"/>): the edge
+        /// addresses, the resolver, the final connect — ONE pass under it.</summary>
+        private const int DialTimeoutMs = DialPlan.DialBudgetMs;
         private const int ReceiveSliceMs = 60000;   // idle Receive budget - a plain Timeout leaves the session up
         private const int SendTimeoutMs = 30000;
 
+        /// <summary>What this process remembers about the listener between its dials: the edge
+        /// address that carried a session goes first on the next dial.</summary>
+        private static readonly DialMemory DialMemory = new DialMemory();
+
         internal static void Run(string beaconUrl)
         {
-            Logger.Info("[3] Beacon.Run entered - WebSocket beacon over the raw socket channel (ws:// plain, wss:// over the ported TLS 1.3 client)");
+            Logger.Info("[3] Beacon.Run entered - WebSocket agent over the raw socket channel (ws:// plain, wss:// over the ported TLS 1.3 client)");
  
             if (!beaconUrl.StartsWith("ws://", StringComparison.OrdinalIgnoreCase) &&
                 !beaconUrl.StartsWith("wss://", StringComparison.OrdinalIgnoreCase))
@@ -48,14 +54,19 @@ namespace CSharpAgent
                 for (var i = 0; i < identity.Length; i++)
                     upgrade.Add(identity[i][0], WireValue(identity[i][1]));
 
+                // A NAME is dialled through the edge addresses first and resolved only when none
+                // of them serves it; an address literal or a loopback name is dialled directly.
+                // One pass under one clock: when it fails the dial is over, and so is this agent.
                 WebSocketClient client;
-                var code = WebSocketClient.Connect(beaconUrl, connector, resolver, upgrade, ConnectTimeoutMs, out client);
+                var code = WebSocketClient.Connect(beaconUrl, connector, resolver, upgrade, DialMemory, DialTimeoutMs, out client);
                 if (code != NetError.Ok)
                 {
-                    Logger.Error("[exit] connect #{0} failed ({1}) - fatal per the beacon contract, no retry loop", attempt, code.ToString());
+                    Logger.Error("[exit] dial #{0} failed ({1}) - one pass under its {2} s clock, no retry loop", attempt, code.ToString(), DialTimeoutMs / 1000);
 #if DEBUG
                     if (code == NetError.ResolveFailed)
-                        Logger.Info("[exit] resolve - the DoH bootstrap (TLS to 1.1.1.1/dns.google) failed; only IPv4 literals and localhost need no resolver");
+                        Logger.Info("[exit] resolve - no edge address served the name and the DoH bootstrap (TLS to one.one.one.one / dns.google) failed; an address literal needs neither");
+                    else if (code == NetError.Timeout)
+                        Logger.Info("[exit] clock - the dial's clock ran out before any address completed the upgrade");
 #endif
                     return;
                 }

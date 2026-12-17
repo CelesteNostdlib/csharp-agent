@@ -17,7 +17,16 @@ namespace CSharpAgent
         {
         }
 
-        internal static NetError Connect(string url, IConnector connector, INameResolver resolver, HttpHeaders headers, int timeoutMs, out WebSocketClient client)
+        /// <summary>Dial the listener at <paramref name="url"/> and complete the opening
+        /// handshake. An address literal, or a loopback name, is dialled directly; a NAME goes
+        /// through the dial sequence (<see cref="DialPlan"/>): the baked edge addresses first,
+        /// the resolver after, ONE pass under one clock of <paramref name="timeoutMs"/>
+        /// milliseconds (0 = no clock). <paramref name="memory"/> carries what this process
+        /// remembers about the listener between its dials (optional). The identity headers ride
+        /// the upgrade request of every attempt, the listener's name riding each dial exactly
+        /// as it rides a dial to a resolved address.</summary>
+        internal static NetError Connect(string url, IConnector connector, INameResolver resolver, HttpHeaders headers,
+            DialMemory memory, int timeoutMs, out WebSocketClient client)
         {
             client = null;
             if (url == null) return NetError.Malformed;
@@ -27,6 +36,7 @@ namespace CSharpAgent
             HttpUrl parsed;
             if (HttpUrl.Parse(url, out parsed) != NetError.Ok) return NetError.Malformed;
             if (!HttpClient.AreHeaders(headers)) return NetError.Malformed;
+            if (connector == null) return NetError.Malformed;
             HttpHeaders request = new HttpHeaders();
             if (headers != null)
             {
@@ -43,35 +53,89 @@ namespace CSharpAgent
             request.Add("Upgrade", "websocket");
             request.Add("Sec-WebSocket-Key", key);
             request.Add("Sec-WebSocket-Version", "13");
-            Deadline budget = Deadline.FromNow(timeoutMs);
-            HttpClient http;
-            NetError code = HttpClient.Open(url, connector, resolver, budget.RemainingMs(), out http);
+
+            DialPlan.Budget budget = timeoutMs > 0 ? DialPlan.Budget.FromNow(timeoutMs) : null;
+            WebSocketClient made = null;
+            NetError code;
+            IPAddress literal = IPAddress.FromString(parsed.Host);
+            if (literal != null)
+            {
+                code = DialAddress(parsed, literal, false, request, connector, budget, out made);
+            }
+            else if (DialPlan.IsLocalHostName(parsed.Host))
+            {
+                // A loopback name never leaves the machine: no edge is tried for it, and only
+                // the resolver's local case answers it.
+                IPAddress loopback = null;
+                code = resolver != null && resolver.TryResolve(parsed.Host, Remaining(budget), out loopback) && loopback != null
+                    ? DialAddress(parsed, loopback, false, request, connector, budget, out made)
+                    : NetError.ResolveFailed;
+            }
+            else
+            {
+                DialTrace trace = new DialTrace();
+                code = DialPlan.Run(parsed.Host, DialPlan.GetEdgeAddresses(), memory, budget, trace,
+                    delegate(string host, IPAddress address, bool isEdge)
+                    {
+                        return DialAddress(parsed, address, isEdge, request, connector, budget, out made);
+                    },
+                    delegate(string host, out IPAddress address)
+                    {
+                        address = null;
+                        return resolver != null && resolver.TryResolve(host, Remaining(budget), out address);
+                    });
+            }
             if (code != NetError.Ok) return code;
-            code = http.SendUpgrade(parsed.PathAndQuery, request, budget.RemainingMs());
-            if (code != NetError.Ok)
-            {
-                http.Close();
-                return code;
-            }
+            client = made;
+            return NetError.Ok;
+        }
+
+        /// <summary>The name's resolution wait: the clock's remainder, or none without a clock.</summary>
+        private static int Remaining(DialPlan.Budget budget)
+        {
+            return budget != null ? budget.RemainingMs() : int.MaxValue;
+        }
+
+        /// <summary>One attempt to reach <paramref name="target"/> through <paramref name="address"/>:
+        /// connect, send the upgrade, read its answer. An edge address gets the edge waits, a
+        /// resolved one the resolved waits, each never more than the dial's clock leaves; a
+        /// clock with nothing left ends the attempt before anything is sent. Returns
+        /// <see cref="NetError.Refused"/> when the address gave a COMPLETE answer that was not
+        /// the upgrade.</summary>
+        private static NetError DialAddress(HttpUrl target, IPAddress address, bool isEdge, HttpHeaders request,
+            IConnector connector, DialPlan.Budget budget, out WebSocketClient client)
+        {
+            client = null;
+            int connectMs = DialPlan.Bound(isEdge ? DialPlan.EdgeConnectMs : DialPlan.ResolvedConnectMs, budget);
+            int readMs = DialPlan.Bound(isEdge ? DialPlan.EdgeReadMs : DialPlan.ResolvedHandshakeMs, budget);
+            if (connectMs == 0 || readMs == 0) return NetError.Timeout;
+            HttpClient http;
+            NetError code = HttpClient.OpenAt(target, connector, address, connectMs, readMs, out http);
+            if (code != NetError.Ok) return code;
+            code = http.SendUpgrade(target.PathAndQuery, request, readMs);
+            if (code != NetError.Ok) return code; // the client closed the channel on its failure
             HttpResponse response;
-            code = http.ReadResponse(budget.RemainingMs(), out response);
-            if (code != NetError.Ok)
-            {
-                http.Close();
-                return code;
-            }
-            
+            code = http.ReadResponse(readMs, out response);
+            if (code != NetError.Ok) return code; // as here
             if (response.StatusCode != 101 || response.Version[7] < '1'
                 || !string.Equals(response.Headers.Joined("Upgrade"), "websocket", StringComparison.OrdinalIgnoreCase)
                 || !HasToken(response.Headers.Joined("Connection"), "Upgrade")
                 || response.Headers.Get("Sec-WebSocket-Protocol") != null
                 || response.Headers.Get("Sec-WebSocket-Extensions") != null)
             {
+#if DEBUG
+                // What the address answered, for the log a field run reads: a refusal, an
+                // error page and a captive portal all look alike one layer up.
+                Logger.Debug("[dial] {0} answered {1} - not the upgrade", address.ToString(), response.StatusCode);
+#endif
                 http.Close();
                 return NetError.Refused;
             }
             WebSocketClient created = new WebSocketClient();
             created._channel = http.TakeChannel(out created._unread);
+            // Connected: the session keeps the socket layer's own waits, not the dial's bounds.
+            TlsClient tls = created._channel as TlsClient;
+            if (tls != null) tls.UseDefaultTimeouts();
             client = created;
             return NetError.Ok;
         }

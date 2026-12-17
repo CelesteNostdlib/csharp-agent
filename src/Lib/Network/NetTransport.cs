@@ -11,9 +11,12 @@ namespace CSharpAgent
         void Close();
     }
 
+    /// <summary>Opens a channel to one address. The two waits bound the connect and every
+    /// read of a TLS handshake (0 = the socket layer's defaults); a wait that runs out fails
+    /// the attempt.</summary>
     internal interface IConnector
     {
-        NetError Connect(IPAddress address, int port, string tlsServerName, int timeoutMs, out IByteChannel channel);
+        NetError Connect(IPAddress address, int port, string tlsServerName, int connectMs, int readMs, out IByteChannel channel);
     }
 
     internal interface INameResolver

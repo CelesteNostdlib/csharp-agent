@@ -67,10 +67,10 @@ jobs:
                 -nologo -verbosity:minimal "-p:CustomAfterMicrosoftCommonTargets=$targets"
               if ($LASTEXITCODE -ne 0) { exit 1 }
               Copy-Item "bin\$($a[1])\Release-exe\csharp-agent.exe" "dist\csharp-agent-$($s[0])-$($a[0]).exe"
-              # DEBUG flavor: the #if DEBUG file-logger (src/Diag.cs) compiles
-              # in ONLY here — one line per lifecycle/inject step to
-              # csharp-agent-debug-<pid>.log next to the exe (or %TEMP% for the bytes-loaded
-              # 0x0B dll). The plain assets above have NO diagnostics compiled in at all.
+              # DEBUG flavor: the log is on ONLY here — one line per lifecycle, dial and
+              # inject step, written to the process's standard output (the exe prints to the
+              # shell it was started from; the bytes-loaded 0x0B dll inherits the host's).
+              # The plain assets above print nothing.
               # Separate OutputPaths again — IncrementalClean eats prior outputs in shared dirs.
               msbuild csharp-agent.csproj `
                 -p:Configuration=Debug -p:Platform=$($a[1]) -p:TargetFrameworkVersion=$($s[1]) `
@@ -88,12 +88,13 @@ jobs:
           }
           Get-ChildItem dist, dist-debug
 
-      # The listing tests (tests/): the agent's own sources plus the tests compiled into one
+      # The agent's tests (tests/) - the listing, the dial and the TLS buffer tests: the
+      # agent's own sources plus the tests compiled into one
       # console runner, built and run for each CLR side on the x86 and x64 images - the same
       # reference assemblies and switches as the images above. The runner prints the CLR it
       # actually ran on: a machine without the .NET Framework 2.0 runtime (3.5) hosts the net2
       # image on CLR 4, and the log says so instead of hiding it.
-      - name: Listing tests (tests/csharp-agent.tests.csproj)
+      - name: Agent tests (tests/csharp-agent.tests.csproj)
         shell: powershell
         run: |
           $sides  = @(@('net2','v2.0'), @('net4','v4.0'))
@@ -130,9 +131,9 @@ jobs:
       # Two rolling releases, recreated on every main push — the URLs the C2's
       # Agents-table rows point at. Both carry the same asset names
       # (csharp-agent-<side>-<arch>.{dll,exe}); the TAG is the flavor:
-      #   release  → the PLAIN build — zero diagnostics compiled in; the flavor the
+      #   release  → the PLAIN build — its log prints nothing; the flavor the
       #              CSharp-Agent rows fetch.
-      #   debug    → the MessageBox-per-step flavor, hand-debugging only
+      #   debug    → the logging flavor, hand-debugging only
       #              (the DEBUG-CSharp-Agent row + manual exe runs).
       # Neither is a PRERELEASE: the panel's asset picker (AgentBinaryService.
       # ListLatestAssetsAsync → GET /releases, FirstOrDefault) pins the release

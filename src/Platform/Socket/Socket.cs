@@ -23,9 +23,20 @@ namespace CSharpAgent
         private const int SOCK_STREAM = 1;     
         private const int IPPROTO_TCP = 6;        
 
-        private const long ConnectTimeout = -50000000L;
         private const long SendTimeout = -1 * 60 * 1000 * 10000L;
-        private const long RecvTimeout = -5 * 60 * 1000 * 10000L;
+
+        /// <summary>The connect wait a caller passing 0 gets, in milliseconds.</summary>
+        internal const int DefaultConnectMs = 5000;
+        /// <summary>The receive wait a caller passing 0 gets, in milliseconds.</summary>
+        internal const int DefaultReceiveMs = 5 * 60 * 1000;
+        /// <summary>How long an abandoned request's caller waits for the kernel to finish
+        /// with the buffers it still owns, in 100 ns units (one second, relative).</summary>
+        private const long SettleTimeout = -1 * 1000 * 10000L;
+
+        /// <summary>What <see cref="Open"/> and <see cref="Read"/> return when their wait ran
+        /// out: the socket is abandoned (its handle closed), so no later call on it does
+        /// anything. Every other failure is -1, success is 0 or a byte count.</summary>
+        internal const int TimedOut = -2;
 
         private const int BindOutputSize = 40;
 
@@ -136,14 +147,18 @@ namespace CSharpAgent
             return _handle != IntPtr.Zero;
         }
 
-        public bool Open()
+        /// <summary>Bind to the wildcard local address and connect to the peer, waiting at
+        /// most <paramref name="connectMs"/> for the connect (0 = the default). Returns 0 when
+        /// connected, <see cref="TimedOut"/> when the wait ran out (the socket is abandoned
+        /// by then), -1 for every other failure.</summary>
+        internal int Open(int connectMs)
         {
             if (!IsValid())
-                return false;
+                return -1;
 
             NtdllApi nt;
             if (!NtdllApi.TryCreateNtdll(out nt))
-                return false;
+                return -1;
 
             Logger.Debug("[socket] Open(handle: 0x{0:X}, port: {1})",
                 (ulong)_handle.ToInt64(), (int)_port);
@@ -153,7 +168,7 @@ namespace CSharpAgent
                 : Bind(nt, SocketAddressHelper.PrepareBindAddress4(0));
 
             if (!bindResult)
-                return false;
+                return -1;
 
             IntPtr sockEvent;
             int evtStatus = nt.ZwCreateEvent(
@@ -164,7 +179,7 @@ namespace CSharpAgent
                 false);
 
             if (evtStatus != 0)
-                return false;
+                return -1;
 
             IntPtr connectInfoPtr = _ip.IsIPv6()
                 ? Marshal.AllocHGlobal(Marshal.SizeOf(typeof(AfdConnectInfo6)))
@@ -196,7 +211,7 @@ namespace CSharpAgent
                     ? Marshal.SizeOf(typeof(AfdConnectInfo6))
                     : Marshal.SizeOf(typeof(AfdConnectInfo)));
 
-                Marshal.WriteInt64(timeoutPtr, ConnectTimeout);
+                Marshal.WriteInt64(timeoutPtr, RelativeTimeout(connectMs != 0 ? connectMs : DefaultConnectMs));
 
                 int status = nt.ZwDeviceIoControlFile(
                     _handle, sockEvent, IntPtr.Zero, IntPtr.Zero, iosbPtr, IoctlAfdConnect,
@@ -205,11 +220,17 @@ namespace CSharpAgent
                 if (status == STATUS_PENDING)
                 {
                     int waitStatus = nt.ZwWaitForSingleObject(sockEvent, false, timeoutPtr);
+                    if (waitStatus == STATUS_TIMEOUT)
+                    {
+                        Logger.Debug("[socket] Open: the connect wait of {0} ms ran out - socket abandoned", connectMs);
+                        AbandonPending(nt, sockEvent, timeoutPtr);
+                        return TimedOut;
+                    }
                     if (waitStatus != STATUS_WAIT_0)
                     {
                         status = waitStatus;
                         Logger.Debug("[socket] Open: connect wait failed: 0x{0:X8}", (uint)status);
-                        return false;
+                        return -1;
                     }
                     status = Marshal.ReadInt32(iosbPtr, 0);
                 }
@@ -217,11 +238,11 @@ namespace CSharpAgent
                 if (status < 0)
                 {
                     Logger.Debug("[socket] Open: connect failed: 0x{0:X8}", (uint)status);
-                    return false;
+                    return -1;
                 }
 
                 Logger.Debug("[socket] Open: connected successfully");
-                return true;
+                return 0;
             }
             finally
             {
@@ -317,7 +338,28 @@ namespace CSharpAgent
                 nt.ZwClose(sockEvent);
             }
         }
-        internal int Read(byte[] buffer)
+        /// <summary>A relative wait for the NT timeout argument, in 100 ns units.</summary>
+        private static long RelativeTimeout(int milliseconds)
+        {
+            return -(long)milliseconds * 10000L;
+        }
+
+        /// <summary>End a request whose wait ran out. The kernel completes a pending request
+        /// when the socket's handle is closed, so the handle goes first; the short wait that
+        /// follows keeps the request's buffers (owned by the calling method's frame) alive
+        /// until the kernel is done with them.</summary>
+        private void AbandonPending(NtdllApi nt, IntPtr sockEvent, IntPtr timeoutPtr)
+        {
+            Close();
+            Marshal.WriteInt64(timeoutPtr, SettleTimeout);
+            nt.ZwWaitForSingleObject(sockEvent, false, timeoutPtr);
+        }
+
+        /// <summary>Receive into the buffer, waiting at most <paramref name="timeoutMs"/> for
+        /// data when none is queued (0 = the default). Returns the byte count, 0 when the peer
+        /// ended the connection orderly, <see cref="TimedOut"/> when the wait ran out (the
+        /// socket is abandoned by then), -1 for every other failure.</summary>
+        internal int Read(byte[] buffer, int timeoutMs)
         {
             if (buffer == null || buffer.Length == 0)
                 return -1;
@@ -358,7 +400,7 @@ namespace CSharpAgent
                 recvInfo.TdiFlags = TdiReceiveNormal;
                 Marshal.StructureToPtr(recvInfo, infoPtr, false);
 
-                Marshal.WriteInt64(timeoutPtr, RecvTimeout);
+                Marshal.WriteInt64(timeoutPtr, RelativeTimeout(timeoutMs != 0 ? timeoutMs : DefaultReceiveMs));
 
                 int status = nt.ZwDeviceIoControlFile(
                     _handle,
@@ -375,6 +417,12 @@ namespace CSharpAgent
                 if (status == STATUS_PENDING)
                 {
                     int waitStatus = nt.ZwWaitForSingleObject(sockEvent, false, timeoutPtr);
+                    if (waitStatus == STATUS_TIMEOUT)
+                    {
+                        Logger.Debug("[socket] Read: the wait of {0} ms ran out - socket abandoned", timeoutMs);
+                        AbandonPending(nt, sockEvent, timeoutPtr);
+                        return TimedOut;
+                    }
                     if (waitStatus != STATUS_WAIT_0)
                         status = waitStatus;
                     else

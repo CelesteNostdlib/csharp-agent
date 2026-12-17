@@ -17,7 +17,7 @@
   </PropertyGroup>
   <PropertyGroup>
     <OutputPath>bin\$(Platform)\$(Configuration)\</OutputPath>
-    <!-- Release on purpose: the agent's Diag type and its logging exist in Debug builds only. -->
+    <!-- Release on purpose: the agent's logging prints in Debug builds only. -->
     <DebugSymbols>false</DebugSymbols>
     <DebugType>none</DebugType>
     <Optimize>true</Optimize>

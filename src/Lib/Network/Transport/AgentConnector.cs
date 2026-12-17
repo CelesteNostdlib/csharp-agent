@@ -4,7 +4,7 @@ namespace CSharpAgent
 {
     internal sealed class AgentConnector : IConnector
     {
-        NetError IConnector.Connect(IPAddress address, int port, string tlsServerName, int timeoutMs, out IByteChannel channel)
+        NetError IConnector.Connect(IPAddress address, int port, string tlsServerName, int connectMs, int readMs, out IByteChannel channel)
         {
             channel = null;
             if (tlsServerName != null)
@@ -12,7 +12,7 @@ namespace CSharpAgent
                 TlsClient tls;
                 try
                 {
-                    tls = TlsClient.Create(tlsServerName, address, (ushort)port);
+                    tls = TlsClient.Create(tlsServerName, address, (ushort)port, connectMs, readMs);
                 }
                 catch (Exception)
                 {
@@ -38,8 +38,11 @@ namespace CSharpAgent
                 return NetError.TransportFailed;
             }
             if (socket == null) return NetError.TransportFailed;
-            AgentSocketChannel opened = new AgentSocketChannel(socket);
-            NetError code = opened.Open(timeoutMs);
+            // The plain channel has no clock of its own for the connect: a caller passing 0
+            // gets the socket layer's default here, not a wait of nothing.
+            int openWaitMs = connectMs != 0 ? connectMs : Socket.DefaultConnectMs;
+            AgentSocketChannel opened = new AgentSocketChannel(socket, openWaitMs);
+            NetError code = opened.Open(openWaitMs);
             if (code != NetError.Ok) return code;
             channel = opened;
             return NetError.Ok;

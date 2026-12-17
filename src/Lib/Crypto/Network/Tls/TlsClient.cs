@@ -59,6 +59,8 @@ namespace CSharpAgent
 
         private readonly string host;
         private readonly Socket context;
+        private int connectTimeoutMs;              // Connect wait for Open(); 0 = the socket layer's default
+        private int readTimeoutMs;                 // Read wait for the handshake and the channel; 0 = the default
         private readonly TlsCipher crypto = new TlsCipher();
         private int stateIndex;                    // Current state index
         private readonly TlsBuffer sendBuffer = new TlsBuffer();    // Send buffer
@@ -67,18 +69,33 @@ namespace CSharpAgent
         private int channelBytesRead;              // Number of bytes read from channel buffer
         private readonly byte[] readStaging = new byte[4096 * 4];   // Socket read staging (Socket.Read takes a whole array)
 
-        private TlsClient(string host, Socket socket)
+        private TlsClient(string host, Socket socket, int connectMs, int readMs)
         {
             this.host = host;
             this.context = socket;
+            connectTimeoutMs = connectMs;
+            readTimeoutMs = readMs;
         }
 
-        public static TlsClient Create(string host, IPAddress ipAddress, ushort port)
+        /// <summary>An unopened client for a TLS connection to <paramref name="ipAddress"/>:
+        /// <paramref name="host"/> rides the handshake as the server name. The two waits (0 =
+        /// the socket layer's defaults) bound the connect and every read — the handshake's
+        /// and the channel's — until <see cref="UseDefaultTimeouts"/> is called.</summary>
+        public static TlsClient Create(string host, IPAddress ipAddress, ushort port, int connectMs, int readMs)
         {
             Socket socket = Socket.Create(ipAddress, port);
             if (socket == null)
                 return null;
-            return new TlsClient(host, socket);
+            return new TlsClient(host, socket, connectMs, readMs);
+        }
+
+        /// <summary>A connection that was established: from here every read waits the
+        /// socket layer's default instead of the dial's bound. An established session sits
+        /// idle until the peer speaks, and a read that ran out would end it.</summary>
+        internal void UseDefaultTimeouts()
+        {
+            connectTimeoutMs = 0;
+            readTimeoutMs = 0;
         }
 
         // Send packet data over TLS connection
@@ -473,7 +490,7 @@ namespace CSharpAgent
             if (!recvBuffer.CheckSize(4096 * 4))
                 return false;
 
-            int n = context.Read(readStaging);
+            int n = context.Read(readStaging, readTimeoutMs);
             if (n <= 0)
             {
                 Logger.Debug("Socket read failed or closed, n: {0}", n);
@@ -508,7 +525,7 @@ namespace CSharpAgent
                 if (!OnPacket(contentType, version, packet))
                 {
                     Logger.Debug("Failed to process packet, current index: {0}, packet size: {1}", headerStart, packetSize);
-                    Close();
+                    Stop();
                     return false;
                 }
 
@@ -536,19 +553,25 @@ namespace CSharpAgent
             return movesize;
         }
 
-        // Connect the socket and run the TLS 1.3 handshake to completion.
+        // Connect the socket and run the TLS 1.3 handshake to completion, each step waiting
+        // no longer than this client's two timeouts. A wait that ran out has already
+        // abandoned the socket; every failure closes what is left.
         public bool Open()
         {
             Logger.Debug("Opening TLS connection to host: {0}", host);
 
             crypto.Reset();
 
-            if (!context.Open())
+            if (context.Open(connectTimeoutMs) < 0)
+            {
+                Close();
                 return false;
+            }
 
             if (!SendClientHello(host))
             {
                 Logger.Error("Failed to send TLS ClientHello to host {0}", host);
+                Close();
                 return false;
             }
 
@@ -562,6 +585,18 @@ namespace CSharpAgent
             }
 
             return true;
+        }
+
+        /// <summary>End the session but keep what it already delivered to the channel, for a
+        /// read that went down after decrypting records: the caller takes those first. The
+        /// owner's <see cref="Close"/> drops the rest.</summary>
+        private void Stop()
+        {
+            stateIndex = 0;
+            recvBuffer.Clear();
+            sendBuffer.Clear();
+            crypto.Destroy();
+            context.Close();
         }
 
         public bool Close()
@@ -605,17 +640,27 @@ namespace CSharpAgent
 
         public int Read(byte[] buffer, int offset, int count)
         {
-            if (stateIndex < HandshakeSequence.Length)
+            if (channelBuffer.GetSize() <= channelBytesRead)
             {
-                Logger.Debug("recv error, state index is {0}", stateIndex);
-                return -1;
-            }
-            while (channelBuffer.GetSize() <= channelBytesRead)
-            {
-                if (!ProcessReceive())
+                if (stateIndex < HandshakeSequence.Length)
                 {
-                    Logger.Debug("recv error, maybe close socket");
+                    Logger.Debug("recv error, state index is {0}", stateIndex);
                     return -1;
+                }
+                while (channelBuffer.GetSize() <= channelBytesRead)
+                {
+                    if (!ProcessReceive())
+                    {
+                        // Down - the peer's alert, its end of the stream, a wait that ran out.
+                        // One read can carry the records before that ending together with it:
+                        // what they decrypted to still belongs to the caller.
+                        if (channelBuffer.GetSize() <= channelBytesRead)
+                        {
+                            Logger.Debug("recv error, maybe close socket");
+                            return -1;
+                        }
+                        break;
+                    }
                 }
             }
 
@@ -623,8 +668,10 @@ namespace CSharpAgent
         }
 
         // --- IByteChannel bridge: the blocking int contract mapped onto NetError.
-        // The caller's timeoutMs rides Socket's own send/recv limits instead - an
-        // idle session parks in Read until the peer speaks. ---
+        // The caller's timeoutMs is not the bound here: every read waits this client's
+        // own read timeout (the dial's, until UseDefaultTimeouts, then the socket layer's
+        // default - an established session parks in Read until the peer speaks). A read
+        // that ran out has abandoned the socket and answers TransportFailed. ---
 
         NetError IByteChannel.Read(byte[] buffer, int offset, int count, int timeoutMs, out int read)
         {

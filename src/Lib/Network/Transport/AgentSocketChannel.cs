@@ -25,14 +25,19 @@ namespace CSharpAgent
         private byte[] _writeJob;
         private bool _writeDone;
         private NetError _writeResult;
+        private int _connectMs;
 
-        internal AgentSocketChannel(Socket socket)
+        internal AgentSocketChannel(Socket socket, int connectMs)
         {
             _socket = socket;
             _sync = new object();
             _chunks = new Queue<byte[]>();
+            _connectMs = connectMs;
         }
 
+        /// <summary>Start the reader thread, which connects the socket, and wait at most
+        /// <paramref name="timeoutMs"/> for that connect. The socket is closed when the wait
+        /// runs out, which also ends the connect still pending in the reader thread.</summary>
         internal NetError Open(int timeoutMs)
         {
             Deadline budget = Deadline.FromNow(timeoutMs);
@@ -265,7 +270,7 @@ namespace CSharpAgent
             bool opened;
             try
             {
-                opened = _socket.Open();
+                opened = _socket.Open(_connectMs) >= 0;
             }
             catch (Exception)
             {
@@ -289,7 +294,7 @@ namespace CSharpAgent
                 int n;
                 try
                 {
-                    n = _socket.Read(staging);
+                    n = _socket.Read(staging, 0);
                 }
                 catch (Exception)
                 {

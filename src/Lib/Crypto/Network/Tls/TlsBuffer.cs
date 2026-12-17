@@ -146,7 +146,10 @@ namespace CSharpAgent
                 newLen = liveNeed; 
 
             byte[] grown = new byte[newLen];
-            Array.Copy(buffer, startPos, grown, 0, size - startPos);
+            // A buffer that owns nothing yet (fresh, or cleared) carries no live bytes to carry
+            // over; Array.Copy would throw on the null source.
+            if (buffer != null)
+                Array.Copy(buffer, startPos, grown, 0, size - startPos);
 
             Logger.Debug("Resizing buffer from {0} to {1} bytes", capacity, newLen);
 

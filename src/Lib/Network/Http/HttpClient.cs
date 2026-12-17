@@ -16,27 +16,19 @@ namespace CSharpAgent
         private string _method;
         private int _stage;
 
-        internal static NetError Open(string url, IConnector connector, INameResolver resolver, int timeoutMs, out HttpClient client)
+        /// <summary>Open a client on an address that is already chosen: connect to it (the two
+        /// waits bound the connect and the reads of a TLS handshake; 0 = the socket layer's
+        /// defaults) and send every request with the target's own name as Host.</summary>
+        internal static NetError OpenAt(HttpUrl target, IConnector connector, IPAddress address, int connectMs, int readMs, out HttpClient client)
         {
             client = null;
-            HttpUrl parsed;
-            NetError code = HttpUrl.Parse(url, out parsed);
-            if (code != NetError.Ok) return code;
-            if (connector == null) return NetError.Malformed;
-
-            Deadline budget = Deadline.FromNow(timeoutMs);
-            IPAddress address = IPAddress.FromString(parsed.Host);
-            if (address == null && (resolver == null || !resolver.TryResolve(parsed.Host, budget.RemainingMs(), out address)))
-            {
-                return NetError.ResolveFailed;
-            }
-
+            if (target == null || connector == null) return NetError.Malformed;
             IByteChannel channel;
-            code = connector.Connect(address, parsed.Port, parsed.TlsServerName(), budget.RemainingMs(), out channel);
+            NetError code = connector.Connect(address, target.Port, target.TlsServerName(), connectMs, readMs, out channel);
             if (code != NetError.Ok) return code;
             if (channel == null) return NetError.TransportFailed;
             HttpClient created = new HttpClient();
-            created._host = parsed.HostHeaderValue();
+            created._host = target.HostHeaderValue();
             created._channel = channel;
             created._reader = new HttpReader(channel);
             created._stage = 1;

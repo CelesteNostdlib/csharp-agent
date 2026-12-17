@@ -86,8 +86,14 @@ namespace CSharpAgent
             address = null;
             if (!HttpUrl.IsHostHeaderValue(server.HostHeader)) return false;
             Deadline budget = Deadline.FromNow(timeoutMs);
+            // The resolver's own two waits, never more than this server's share of the budget
+            // leaves: a server that cannot be reached must not hold the dial for the whole clock.
+            int left = budget.RemainingMs();
+            int connectMs = left < DialPlan.DnsConnectMs ? left : DialPlan.DnsConnectMs;
+            int readMs = left < DialPlan.DnsReadMs ? left : DialPlan.DnsReadMs;
             IByteChannel channel;
-            if (_connector.Connect(server.Address, server.Port, server.TlsName, budget.RemainingMs(), out channel) != NetError.Ok) return false;
+            if (left == 0 || connectMs == 0
+                || _connector.Connect(server.Address, server.Port, server.TlsName, connectMs, readMs, out channel) != NetError.Ok) return false;
             HttpClient client;
             if (HttpClient.FromChannel(channel, server.HostHeader, out client) != NetError.Ok)
             {

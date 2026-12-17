@@ -131,6 +131,7 @@
     <Compile Include="src\Lib\Network\Dns\DnsCodec.cs" />
     <Compile Include="src\Lib\Network\Dns\DohResolver.cs" />
     <Compile Include="src\Lib\Network\WebSocket\WebSocketFrame.cs" />
+    <Compile Include="src\Lib\Network\WebSocket\DialPlan.cs" />
     <Compile Include="src\Lib\Network\WebSocket\WebSocketClient.cs" />
     <Compile Include="src\Lib\Network\Transport\AgentSocketChannel.cs" />
     <Compile Include="src\Lib\Network\Transport\AgentConnector.cs" />

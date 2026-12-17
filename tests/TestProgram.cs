@@ -3,9 +3,10 @@ using System.Collections.Generic;
 
 namespace CSharpAgentTests
 {
-    // The console runner of the listing tests: no framework, one line per check, one line
-    // per test, an exit code that is 0 only when every check held. Its last line carries
-    // "CHECKS PASSED" exactly when everything did - that is what CI looks for.
+    // The console runner of the agent's tests (the listing tests, the dial tests, the TLS
+    // buffer tests): no framework, one line per check, one line per test, an exit code that
+    // is 0 only when every check held. Its last line carries "CHECKS PASSED" exactly when
+    // everything did - that is what CI looks for.
     internal delegate void Test();
 
     internal static class TestProgram
@@ -44,6 +45,42 @@ namespace CSharpAgentTests
                 ListingTests.PageStopsAtItsByteCeiling,
                 ListingTests.PageStopsAtItsTimeBudget,
                 ListingTests.WideDirectoryArrivesInBoundedPages,
+
+                // The dial sequence (DialPlanTests): recording stand-ins, no socket.
+                DialPlanTests.EdgeAddressesAreTheSharedFive,
+                DialPlanTests.TheWaitsAreTheAgreedOnes,
+                DialPlanTests.LocalHostNamesTakeNeitherPath,
+                DialPlanTests.ANameIsDialedThroughTheEdgesThenResolved,
+                DialPlanTests.TheFirstEdgeThatAcceptsEndsTheDial,
+                DialPlanTests.TheRememberedEdgeGoesFirst,
+                DialPlanTests.AForgottenEdgeFallsBackToTheWholeList,
+                DialPlanTests.ANameEveryEdgeAnsweredSkipsTheEdgesFromThenOn,
+                DialPlanTests.AFailedEdgeAttemptIsNoAnswer,
+                DialPlanTests.EveryEdgeFailingReportsTheLastFailures,
+                DialPlanTests.AnUnresolvableNameReportsTheResolver,
+                DialPlanTests.NoEdgesMeansTheResolverAlone,
+                DialPlanTests.WithoutAMemoryNothingIsRemembered,
+                DialPlanTests.WithoutATraceNothingIsRefused,
+                DialPlanTests.TheClockEndsTheDialBetweenAttempts,
+                DialPlanTests.TheClockCutsEachWaitToWhatIsLeft,
+                DialPlanTests.AnAddressLiteralIsDialedDirectly,
+                DialPlanTests.TheLoopbackNameIsDialedDirectly,
+                DialPlanTests.ANameRidesEveryEdgeDial,
+                DialPlanTests.TheEdgeThatTakesTheDialIsRemembered,
+                DialPlanTests.ANameNoEdgeServesIsResolvedAfterTheEdges,
+                DialPlanTests.TheIdentityHeadersRideEveryAttempt,
+                DialPlanTests.TheClockBoundsTheWaitsOfEveryAttempt,
+                DialPlanTests.AHandshakeHeaderOfTheCallerIsRefused,
+
+                // The TLS layer's buffer (TlsBufferTests): the byte container alone, no socket.
+                TlsBufferTests.AFreshBufferTakesItsFirstBytes,
+                TlsBufferTests.AClearedBufferGrowsAgain,
+                TlsBufferTests.GrowthCarriesTheLiveBytes,
+                TlsBufferTests.GrowthLeavesTheConsumedBytesBehind,
+                TlsBufferTests.AConsumePastTheHalfCompacts,
+                TlsBufferTests.SetSizeOnAFreshBufferSizesIt,
+                TlsBufferTests.ABorrowedBufferNeverGrows,
+                TlsBufferTests.ReadsStopAtTheEnd,
             };
 
             foreach (Test test in tests)
@@ -66,7 +103,7 @@ namespace CSharpAgentTests
             }
 
             string last = _failed == 0
-                ? "ALL LISTING CHECKS PASSED (" + _checks + " checks, " + tests.Length + " tests)"
+                ? "ALL CHECKS PASSED (" + _checks + " checks, " + tests.Length + " tests)"
                 : "FAILED: " + _failed + " check(s) of " + _checks + " failed";
             Console.Out.WriteLine(last);
             return _failed == 0 ? 0 : 1;

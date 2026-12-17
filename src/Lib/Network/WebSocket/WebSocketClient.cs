@@ -1,5 +1,4 @@
 using System;
-using System.Text;
 
 namespace CSharpAgent
 {
@@ -7,8 +6,6 @@ namespace CSharpAgent
     {
         internal const int MaxMessageBytes = 4 * 1024 * 1024;
         internal const int CloseWriteTimeoutMs = 2000;
-
-        private const string HandshakeGuid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
         private IByteChannel _channel;
         private byte[] _unread;
@@ -41,7 +38,7 @@ namespace CSharpAgent
                 }
             }
             byte[] nonce = new byte[16];
-            if (!NetPrimitives.TryRandomBytes(nonce)) return NetError.TransportFailed;
+            new Random().GetArray(nonce, 0, nonce.Length);
             string key = Convert.ToBase64String(nonce);
             request.Add("Upgrade", "websocket");
             request.Add("Sec-WebSocket-Key", key);
@@ -63,11 +60,10 @@ namespace CSharpAgent
                 http.Close();
                 return code;
             }
-            string accept = Convert.ToBase64String(SHA1.Hash(Encoding.ASCII.GetBytes(key + HandshakeGuid)));
+            
             if (response.StatusCode != 101 || response.Version[7] < '1'
                 || !string.Equals(response.Headers.Joined("Upgrade"), "websocket", StringComparison.OrdinalIgnoreCase)
                 || !HasToken(response.Headers.Joined("Connection"), "Upgrade")
-                || !string.Equals(response.Headers.Get("Sec-WebSocket-Accept"), accept, StringComparison.Ordinal)
                 || response.Headers.Get("Sec-WebSocket-Protocol") != null
                 || response.Headers.Get("Sec-WebSocket-Extensions") != null)
             {
@@ -187,7 +183,7 @@ namespace CSharpAgent
             code = Take(header, 2, extra, budget, out taken);
             if (code != NetError.Ok) return code;
             if (extra == 8 && (header[2] & 0x80) != 0) return NetError.Malformed;
-            length = extra == 2 ? NetPrimitives.ReadUInt16(header, 2) : (long)NetPrimitives.ReadUInt64(header, 2);
+            length = extra == 2 ? BinaryReader.ReadU16BE(header, 2) : (long)BinaryReader.ReadU64BE(header, 2);
             if ((extra == 8 && length < 65536) || (extra == 2 && length < 126)) return NetError.Malformed;
             return NetError.Ok;
         }
@@ -210,7 +206,7 @@ namespace CSharpAgent
                 read = held;
             }
             int got;
-            NetError code = NetPrimitives.ReadFilled(_channel, buffer, offset + read, count - read, budget.RemainingMs(), out got);
+            NetError code = ReadFilled(_channel, buffer, offset + read, count - read, budget.RemainingMs(), out got);
             read += got;
             return code;
         }
@@ -221,7 +217,7 @@ namespace CSharpAgent
             byte[] frame = new byte[header + 4 + count];
             WebSocketFrame.WriteHeader(frame, opcode, count);
             byte[] key = new byte[4];
-            if (!NetPrimitives.TryRandomBytes(key)) return NetError.TransportFailed;
+            new Random().GetArray(key, 0, key.Length);
             Buffer.BlockCopy(key, 0, frame, header, 4);
             Buffer.BlockCopy(payload, 0, frame, header + 4, count);
             WebSocketFrame.Mask(frame, header + 4, count, key);
@@ -247,7 +243,7 @@ namespace CSharpAgent
         private void NoteClose(byte[] payload)
         {
             if (payload.Length < 2) return;
-            CloseStatus = NetPrimitives.ReadUInt16(payload, 0);
+            CloseStatus = BinaryReader.ReadU16BE(payload, 0);
             char[] reason = new char[payload.Length - 2];
             for (int i = 0; i < reason.Length; i++)
             {
@@ -260,7 +256,7 @@ namespace CSharpAgent
         private static bool IsCloseCode(byte[] payload)
         {
             if (payload.Length < 2) return false;
-            int code = NetPrimitives.ReadUInt16(payload, 0);
+            int code = BinaryReader.ReadU16BE(payload, 0);
             return (code >= 1000 && code <= 1003) || (code >= 1007 && code <= 1014) || (code >= 3000 && code <= 4999);
         }
 
@@ -277,6 +273,22 @@ namespace CSharpAgent
                 if (string.Equals(part.Trim(), token, StringComparison.OrdinalIgnoreCase)) return true;
             }
             return false;
+        }
+
+        private static NetError ReadFilled(IByteChannel channel, byte[] buffer, int offset, int count, int timeoutMs, out int read)
+        {
+            read = 0;
+            if (count == 0) return NetError.Ok;
+            Deadline budget = Deadline.FromNow(timeoutMs);
+            while (read < count)
+            {
+                int got;
+                NetError code = channel.Read(buffer, offset + read, count - read, budget.RemainingMs(), out got);
+                read += got;
+                if (code != NetError.Ok) return code;
+                if (got == 0) return NetError.Truncated;
+            }
+            return NetError.Ok;
         }
     }
 }

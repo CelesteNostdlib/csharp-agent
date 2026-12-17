@@ -81,25 +81,6 @@ namespace CSharpAgent
                 buffer[offset++] = b;
             } while (value != 0);
         }
-
-        public static void StoreU16(byte[] target, int offset, ushort value)
-        {
-            target[offset] = (byte)value;
-            target[offset + 1] = (byte)(value >> 8);
-        }
-
-        public static void StoreU32(byte[] target, int offset, uint value)
-        {
-            target[offset] = (byte)value;
-            target[offset + 1] = (byte)(value >> 8);
-            target[offset + 2] = (byte)(value >> 16);
-            target[offset + 3] = (byte)(value >> 24);
-        }
-        public static void StoreU64(byte[] target, int offset, ulong value)
-        {
-            for (var i = 0; i < 8; i++)
-                target[offset + i] = (byte)(value >> (8 * i));
-        }
         private static int EntryWireSize(DirectoryEntry entry, int nameBytes)
         {
             return 1 + VarintLength(entry.Size) + 4 + 4 + (entry.IsDrive ? 4 : 0) + 2 + nameBytes;
@@ -117,16 +98,16 @@ namespace CSharpAgent
 
             buffer[offset++] = EncodeAttrs(entry);
             EncodeVarint(entry.Size, buffer, ref offset);
-            WireListing.StoreU32(buffer, offset, ToUnixSeconds(entry.CreationTime, enc));
+            BinaryWriter.WriteU32(buffer, offset, ToUnixSeconds(entry.CreationTime, enc));
             offset += 4;
-            WireListing.StoreU32(buffer, offset, ToUnixSeconds(entry.LastModifiedTime, enc));
+            BinaryWriter.WriteU32(buffer, offset, ToUnixSeconds(entry.LastModifiedTime, enc));
             offset += 4;
             if (entry.IsDrive)
             {
-                WireListing.StoreU32(buffer, offset, (uint)(entry.VolumeSerial ^ (entry.VolumeSerial >> 32)));
+                BinaryWriter.WriteU32(buffer, offset, (uint)(entry.VolumeSerial ^ (entry.VolumeSerial >> 32)));
                 offset += 4;
             }
-            WireListing.StoreU16(buffer, offset, (ushort)nameBytes);
+            BinaryWriter.WriteU16(buffer, offset, (ushort)nameBytes);
             offset += 2;
 
             for (int i = 0; i < nameBytes; i++)

@@ -1,5 +1,4 @@
 using System;
-using System.Text;
 
 namespace CSharpAgent
 {
@@ -8,23 +7,12 @@ namespace CSharpAgent
         private const ulong MaxFileChunkSize = 16UL * 1024 * 1024;
         private const ulong HashPassCeiling = 0xffff;
         private const int MaxPathUnits = 2048;
-
-        // ListDirectory. The request is [path][block]: OPEN starts a listing and answers its
-        // first page, NEXT continues one by its cursor, CLOSE releases one (PagedListing). A
-        // directory that ends inside its own OPEN page IS the whole listing.
-        // Returns the reply's status and its body: a whole directory or a page, the cause tail
-        // of a refusal ([cause u32] under status 1), or nothing at all for a CLOSE's
-        // acknowledgment. A REAL enumeration failure (volume removed, access revoked
-        // mid-read) is a refusal - never a truncated page.
         internal static uint ListDirectory(byte[] command, out byte[] body)
         {
-            // The block is validated first: a request without a terminator, without a block,
-            // or with too few bytes for the one it names is malformed - never a path error.
             ListingRequest request;
             if (!PagedListing.ParseRequest(command, 5, command.Length - 5, out request))
                 return Refuse(FsErrorCode.MalformedCommand, out body);
 
-            // The C2 left a listing before its end: release it and acknowledge.
             if (request.Block == ListingBlock.Close)
             {
                 ListingCursors.Default.Close(request.Cursor);
@@ -56,15 +44,12 @@ namespace CSharpAgent
             byte[] frame = PagedListing.WritePage(listing, new ListingLimits(listing.MaxEntries), out page, out errorStatus);
             if (frame == null)
             {
-                // Its iterator may sit on a volume that is gone: the listing is closed.
                 cursors.Close(listing.Cursor);
                 return Refuse(FsErrorCode.CauseOf(errorStatus, FsErrorCode.ReadFailed), out body);
             }
             if (!page.HasMore)
-                cursors.Close(listing.Cursor); // the directory ended inside this page: the listing is done
-            // A directory that ended inside its own OPEN page answers the ordinary frame, so
-            // nothing streams for an ordinary folder and every reader of a complete listing
-            // parses it unchanged.
+                cursors.Close(listing.Cursor); 
+
             if (!page.HasMore && request.Block == ListingBlock.Open)
                 frame = PagedListing.CompactToWholeListing(frame);
             body = frame;
@@ -76,7 +61,7 @@ namespace CSharpAgent
         {
             Logger.Error("[fs] 0x05 ListDirectory refused - replying status 1 with cause {0}", cause);
             body = new byte[4];
-            WireListing.StoreU32(body, 0, cause);
+            BinaryWriter.WriteU32(body, 0, cause);
             return 1;
         }
 
@@ -108,9 +93,8 @@ namespace CSharpAgent
                     bytesRead = (ulong)read;
                 }
                 var body = new byte[8 + (int)bytesRead];
-                WireListing.StoreU64(body, 0, bytesRead);
-                for (ulong i = 0; i < bytesRead; i++)
-                    body[8 + (int)i] = data[i];
+                BinaryWriter.WriteU64(body, 0, bytesRead);
+                Buffer.BlockCopy(data, 0, body, 8, (int)bytesRead);
                 return body;
             }
             finally { file.Close(); }
@@ -152,12 +136,7 @@ namespace CSharpAgent
 
                 var digest = new byte[SHA256Traits.DigestSize];
                 sha.Final(digest, 0);
-                
-                var body = new byte[SHA256Traits.DigestSize];
-                for (var i = 0; i < SHA256Traits.DigestSize; i++)
-                    body[i] = digest[i];
-
-                return body;
+                return digest;
             }
             finally { file.Close(); }
         }

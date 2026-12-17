@@ -349,7 +349,7 @@ namespace CSharpAgent
             aad[2] = sendbuf.GetBuffer()[2];
             // PIA stores the byte-swapped size/seq with a little-endian memcpy,
             // which nets out to writing the raw values big-endian — do that directly.
-            ushort encSize = ByteOrder.Swap16((ushort)Chacha20Encoder.ComputeSize(packetSize, CipherDirection.Encode));
+            ushort encSize = ByteOrder.Swap16((ushort)Chacha20Encoder.ComputeSize(packetLength, CipherDirection.Encode));
 
             aad[3] = (byte)encSize;
             aad[4] = (byte)(encSize >> 8);
@@ -417,16 +417,9 @@ namespace CSharpAgent
             serverSeqNum = 0;
         }
 
-        // Check if the cipher is in a valid state
-        public bool IsValid()
-        {
-            return cipherCount > 0;
-        }
-
         // Accessor functions
         public bool GetEncoding() { return isEncoding; }
         public int GetCipherCount() { return cipherCount; }
-        public TlsBuffer GetPubKey() { return publicKey; }
         public void SetCipherCount(int count) { cipherCount = count; }
     }
 }

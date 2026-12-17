@@ -88,6 +88,8 @@
          and merges them in order — Program.cs holds the FIRST public class, which the
          deserialization entry machinery keys on. -->
     <Compile Include="src\Core\Program.cs" />
+    <Compile Include="src\Core\Binary\BinaryReader.cs" />
+    <Compile Include="src\Core\Binary\BinaryWriter.cs" />
     <Compile Include="src\Platform\Kernel\PebWalker.cs" />
     <Compile Include="src\Platform\Kernel\NtdllApi.cs" />
     <Compile Include="src\Platform\Kernel\AdvApi.cs" />
@@ -96,6 +98,10 @@
     <Compile Include="src\Platform\Socket\AfdStructs.cs" />
     <Compile Include="src\Platform\Socket\SocketAddressHelper.cs" />
     <Compile Include="src\Platform\Socket\Socket.cs" />
+    <Compile Include="src\Platform\System\Random.cs" />
+    <Compile Include="src\Lib\Crypto\Chacha\Chacha20.cs" />
+    <Compile Include="src\Lib\Crypto\Chacha\Chacha20Encoder.cs" />
+    <Compile Include="src\Lib\Crypto\Chacha\Ecc.cs" />
     <Compile Include="src\Platform\Console\Console.cs" />
     <Compile Include="src\Platform\Console\Logger.cs" />
     <Compile Include="src\Beacon\FileSystemCommands.cs" />
@@ -109,9 +115,13 @@
     <Compile Include="src\Platform\Fs\File.cs" />
     <Compile Include="src\Beacon\WireListing.cs" />
     <Compile Include="src\Lib\Crypto\Sha2.cs" />
+    <Compile Include="src\Lib\Crypto\Network\Tls\TlsBuffer.cs" />
+    <Compile Include="src\Lib\Crypto\Network\Tls\TlsHash.cs" />
+    <Compile Include="src\Lib\Crypto\Network\Tls\TlsHkdf.cs" />
+    <Compile Include="src\Lib\Crypto\Network\Tls\TlsCipher.cs" />
+    <Compile Include="src\Lib\Crypto\Network\Tls\TlsClient.cs" />
     <Compile Include="src\Lib\Network\NetError.cs" />
     <Compile Include="src\Lib\Network\NetTransport.cs" />
-    <Compile Include="src\Lib\Network\NetPrimitives.cs" />
     <Compile Include="src\Lib\Network\Http\HttpUrl.cs" />
     <Compile Include="src\Lib\Network\Http\HttpReader.cs" />
     <Compile Include="src\Lib\Network\Http\HttpHeaders.cs" />
@@ -120,7 +130,6 @@
     <Compile Include="src\Lib\Network\Http\HttpClient.cs" />
     <Compile Include="src\Lib\Network\Dns\DnsCodec.cs" />
     <Compile Include="src\Lib\Network\Dns\DohResolver.cs" />
-    <Compile Include="src\Lib\Network\WebSocket\Sha1.cs" />
     <Compile Include="src\Lib\Network\WebSocket\WebSocketFrame.cs" />
     <Compile Include="src\Lib\Network\WebSocket\WebSocketClient.cs" />
     <Compile Include="src\Lib\Network\Transport\AgentSocketChannel.cs" />

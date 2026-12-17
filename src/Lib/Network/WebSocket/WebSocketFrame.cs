@@ -20,8 +20,8 @@ namespace CSharpAgent
             int header = HeaderLength(length);
             frame[0] = (byte)(0x80 | opcode);
             frame[1] = header == 2 ? (byte)(0x80 | length) : header == 4 ? (byte)0xFE : (byte)0xFF;
-            if (header == 4) NetPrimitives.WriteUInt16(frame, 2, (ushort)length);
-            else if (header == 10) NetPrimitives.WriteUInt64(frame, 2, (ulong)length);
+            if (header == 4) BinaryWriter.WriteU16BE(frame, 2, (ushort)length);
+            else if (header == 10) BinaryWriter.WriteU64BE(frame, 2, (ulong)length);
         }
 
         internal static void Mask(byte[] data, int offset, int count, byte[] key)

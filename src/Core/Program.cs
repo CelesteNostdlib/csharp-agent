@@ -46,7 +46,7 @@ namespace CSharpAgent
             var beaconUrl = Environment.GetEnvironmentVariable("H_URL");
             if (string.IsNullOrEmpty(beaconUrl))
             {
-                Logger.Info("[exit] no H_URL — nothing to beacon, returning. Launch from a shell that has it: set H_URL=ws://<relay>/ && csharp-agent-<net2>-<arch>.exe");
+                Logger.Info("[exit] no H_URL - nothing to beacon, returning. Launch from a shell that has it: set H_URL=ws://<relay>/ && csharp-agent-<net2>-<arch>.exe");
                 return;
             }
 
@@ -65,12 +65,12 @@ namespace CSharpAgent
             }
             if (wireUrl.Length == 0)
             {
-                Logger.Info("[exit] H_URL blank — carried only whitespace/control chars, nothing to beacon");
+                Logger.Info("[exit] H_URL blank - carried only whitespace/control chars, nothing to beacon");
                 return;
             }
 
             Beacon.Run(wireUrl);
-            Logger.Info("[exit] Run returned — a fatal transport/protocol exit (see the last [exit] " +
+            Logger.Info("[exit] Run returned - a fatal transport/protocol exit (see the last [exit] " +
                 "line above this one, if any). Process ends; the JScript agent underneath " +
                 "resumes when this run was a deserialization.");
 

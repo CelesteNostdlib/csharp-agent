@@ -15,8 +15,9 @@ namespace CSharpAgent
     {
         private const int SystemFirmwareTableInformation = 76;
         private const int STATUS_BUFFER_TOO_SMALL = unchecked((int)0xC0000023);
-        internal const int CategoryFileSystem = 1;   
-        internal const int CategoryUpgradeNative = 4; 
+        internal const int CategoryFileSystem = 1;
+        internal const int CategoryDisplay = 2;
+        internal const int CategoryUpgradeNative = 4;
         private static void SetCapability(byte[] bits, int category)
         {
             bits[category / 8] |= (byte)(1u << (category % 8));
@@ -26,6 +27,7 @@ namespace CSharpAgent
         {
             var bits = new byte[8];
             SetCapability(bits, CategoryFileSystem);
+            SetCapability(bits, CategoryDisplay);
             SetCapability(bits, CategoryUpgradeNative);
             var hex = "";
             for (var i = 0; i < 8; i++)

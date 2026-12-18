@@ -222,6 +222,28 @@ namespace CSharpAgent
                     return Reply(1, corrId);
                 }
             }
+            if (command[0] == 8 || command[0] == 9)
+            {
+                try
+                {
+                    byte[] body;
+                    if (command[0] == 8)
+                        body = ScreenCommands.GetDisplays();
+                    else
+                        body = ScreenCommands.GetScreenshot(command);
+                    if (body == null)
+                        Logger.Error("[screen] 0x0{0} screen operation failed - replying status 1 (enumerate/capture/encode failure)", command[0]);
+                    return body == null ? Reply(1, corrId) : ReplyWithBody(0, corrId, body);
+                }
+
+                catch (Exception ex)
+                {
+#if DEBUG
+                    Logger.Error("[exit] screen 0x0{0} threw {1}", command[0], ex.Message);
+#endif
+                    return Reply(1, corrId);
+                }
+            }
             return Reply(2, corrId);
         }
 

@@ -93,6 +93,8 @@
     <Compile Include="src\Platform\Kernel\PebWalker.cs" />
     <Compile Include="src\Platform\Kernel\NtdllApi.cs" />
     <Compile Include="src\Platform\Kernel\AdvApi.cs" />
+    <Compile Include="src\Platform\Kernel\User32Api.cs" />
+    <Compile Include="src\Platform\Kernel\Gdi32Api.cs" />
     <Compile Include="src\Platform\Socket\ByteOrder.cs" />
     <Compile Include="src\Platform\Socket\IPAddress.cs" />
     <Compile Include="src\Platform\Socket\AfdStructs.cs" />
@@ -102,6 +104,9 @@
     <Compile Include="src\Lib\Crypto\Chacha\Chacha20.cs" />
     <Compile Include="src\Lib\Crypto\Chacha\Chacha20Encoder.cs" />
     <Compile Include="src\Lib\Crypto\Chacha\Ecc.cs" />
+    <Compile Include="src\Platform\Screen\Screen.cs" />
+    <Compile Include="src\Lib\Image\ImageProcessor.cs" />
+    <Compile Include="src\Lib\Image\JpegEncoder.cs" />
     <Compile Include="src\Platform\Console\Console.cs" />
     <Compile Include="src\Platform\Console\Logger.cs" />
     <Compile Include="src\Beacon\FileSystemCommands.cs" />
@@ -135,6 +140,7 @@
     <Compile Include="src\Lib\Network\WebSocket\WebSocketClient.cs" />
     <Compile Include="src\Lib\Network\Transport\AgentSocketChannel.cs" />
     <Compile Include="src\Lib\Network\Transport\AgentConnector.cs" />
+    <Compile Include="src\Beacon\ScreenCommands.cs" />
     <Compile Include="src\Beacon\Beacon.cs" />
     <Compile Include="src\Platform\System\Identity.cs" />
     <Compile Include="src\Core\NativeInterop.cs" />

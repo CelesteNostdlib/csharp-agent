@@ -95,12 +95,14 @@
     <Compile Include="src\Platform\Kernel\AdvApi.cs" />
     <Compile Include="src\Platform\Kernel\User32Api.cs" />
     <Compile Include="src\Platform\Kernel\Gdi32Api.cs" />
+    <Compile Include="src\Platform\Kernel\Kernel32Api.cs" />
     <Compile Include="src\Platform\Socket\ByteOrder.cs" />
     <Compile Include="src\Platform\Socket\IPAddress.cs" />
     <Compile Include="src\Platform\Socket\AfdStructs.cs" />
     <Compile Include="src\Platform\Socket\SocketAddressHelper.cs" />
     <Compile Include="src\Platform\Socket\Socket.cs" />
     <Compile Include="src\Platform\System\Random.cs" />
+    <Compile Include="src\Platform\System\ShellProcess.cs" />
     <Compile Include="src\Lib\Crypto\Chacha\Chacha20.cs" />
     <Compile Include="src\Lib\Crypto\Chacha\Chacha20Encoder.cs" />
     <Compile Include="src\Lib\Crypto\Chacha\Ecc.cs" />
@@ -110,6 +112,7 @@
     <Compile Include="src\Platform\Console\Console.cs" />
     <Compile Include="src\Platform\Console\Logger.cs" />
     <Compile Include="src\Beacon\Commands.cs" />
+    <Compile Include="src\Lib\Shell\Shell.cs" />
     <Compile Include="src\Beacon\PagedListing.cs" />
     <Compile Include="src\Platform\Fs\Directory.cs" />
     <Compile Include="src\Platform\Fs\DirectoryEntry.cs" />
@@ -120,11 +123,11 @@
     <Compile Include="src\Platform\Fs\File.cs" />
     <Compile Include="src\Beacon\WireListing.cs" />
     <Compile Include="src\Lib\Crypto\Sha2.cs" />
-    <Compile Include="src\Lib\Crypto\Network\Tls\TlsBuffer.cs" />
-    <Compile Include="src\Lib\Crypto\Network\Tls\TlsHash.cs" />
-    <Compile Include="src\Lib\Crypto\Network\Tls\TlsHkdf.cs" />
-    <Compile Include="src\Lib\Crypto\Network\Tls\TlsCipher.cs" />
-    <Compile Include="src\Lib\Crypto\Network\Tls\TlsClient.cs" />
+    <Compile Include="src\Lib\Network\Tls\TlsBuffer.cs" />
+    <Compile Include="src\Lib\Network\Tls\TlsHash.cs" />
+    <Compile Include="src\Lib\Network\Tls\TlsHkdf.cs" />
+    <Compile Include="src\Lib\Network\Tls\TlsCipher.cs" />
+    <Compile Include="src\Lib\Network\Tls\TlsClient.cs" />
     <Compile Include="src\Lib\Network\NetError.cs" />
     <Compile Include="src\Lib\Network\NetTransport.cs" />
     <Compile Include="src\Lib\Network\Http\HttpUrl.cs" />
@@ -147,7 +150,6 @@
     <Compile Include="src\Core\String\StringUtility.cs" />
     <Compile Include="src\Platform\Fs\FileInformation.cs" />
     <Compile Include="src\Core\ShellcodeRunner.cs" />
-    <Compile Include="src\Beacon\Commands.cs" />
 
     <!-- LAST and internal: the entry finder keys on the first PUBLIC type, and the
          diagnostic MessageBox helper must never be reachable as one. -->

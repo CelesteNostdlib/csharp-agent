@@ -41,16 +41,22 @@ namespace CSharpAgent
             if (_entered) return;
             _entered = true;
 
+#if DEBUG
             Logger.Info("[1] Starting program execution");
+#endif
 
             var beaconUrl = Environment.GetEnvironmentVariable("H_URL");
             if (string.IsNullOrEmpty(beaconUrl))
             {
+#if DEBUG
                 Logger.Info("[exit] no H_URL - nothing to beacon, returning. Launch from a shell that has it: set H_URL=ws://<relay>/ && csharp-agent-<net2>-<arch>.exe");
+#endif
                 return;
             }
 
+#if DEBUG
             Logger.Info("[2] H_URL {0}", beaconUrl);
+#endif
 
 
             // A URL never legitimately carries control/format chars or edge whitespace —
@@ -65,14 +71,18 @@ namespace CSharpAgent
             }
             if (wireUrl.Length == 0)
             {
+#if DEBUG
                 Logger.Info("[exit] H_URL blank - carried only whitespace/control chars, nothing to beacon");
+#endif
                 return;
             }
 
             Beacon.Run(wireUrl);
+#if DEBUG
             Logger.Info("[exit] Run returned - a fatal transport/protocol exit (see the last [exit] " +
                 "line above this one, if any). Process ends; the JScript agent underneath " +
                 "resumes when this run was a deserialization.");
+#endif
 
         }
     }

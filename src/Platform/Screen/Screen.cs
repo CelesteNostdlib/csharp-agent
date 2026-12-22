@@ -113,7 +113,9 @@ namespace CSharpAgent
 
                     if (width == 0 || height == 0 || width > 32768 || height > 32768)
                     {
+#if DEBUG
                         Logger.Warning("skipping display {0} with degenerate mode {1}x{2}", deviceName, width, height);
+#endif
                         continue;
                     }
 
@@ -232,7 +234,9 @@ namespace CSharpAgent
                     state.SrcY = 0;
                     return state.ScreenDC;
                 }
+#if DEBUG
                 Logger.Warning("per-monitor dc creation failed, using the shared screen dc");
+#endif
             }
 
             User32Api user32;
@@ -345,20 +349,26 @@ namespace CSharpAgent
             Gdi32Api gdi;
             if (!Gdi32Api.TryCreateGdi32(out gdi))
             {
+#if DEBUG
                 Logger.Error("gdi rebuild {0}x{1}: gdi32 unavailable", width, height);
+#endif
                 return false;
             }
 
             var screenDC = AcquireScreenDC(state);
             if (screenDC == IntPtr.Zero)
             {
+#if DEBUG
                 Logger.Error("gdi rebuild {0}x{1}: no source dc", width, height);
+#endif
                 return false;
             }
 
             state.MemDC = gdi.CreateCompatibleDC(screenDC);
+#if DEBUG
             if (state.MemDC == IntPtr.Zero)
                 Logger.Error("gdi rebuild {0}x{1}: CreateCompatibleDC failed", width, height);
+#endif
             if (state.MemDC != IntPtr.Zero)
             {
                 InitCaptureHeader(state.Bmi, width, height, bpp);
@@ -369,27 +379,39 @@ namespace CSharpAgent
                     state.Bitmap = gdi.CreateDIBSection(screenDC, state.Bmi, Gdi32Api.DibRgbColors, out bits,
                         IntPtr.Zero, 0);
                     if (state.Bitmap == IntPtr.Zero || bits == IntPtr.Zero)
+                    {
+#if DEBUG
                         Logger.Error("gdi rebuild {0}x{1}: CreateDIBSection failed", width, height);
+#endif
+                    }
                     else
                     {
                         state.Bgra = bits;
                         state.BgraSize = DibStrideBytes(width, bpp) * (uint)height;
                         state.BgraIsDibSection = true;
                         state.OldBitmap = gdi.SelectObject(state.MemDC, state.Bitmap);
+#if DEBUG
                         if (state.OldBitmap == IntPtr.Zero)
                             Logger.Error("gdi rebuild {0}x{1}: SelectObject (dib) failed", width, height);
+#endif
                     }
                 }
                 else
                 {
                     state.Bitmap = gdi.CreateCompatibleBitmap(screenDC, width, height);
                     if (state.Bitmap == IntPtr.Zero)
+                    {
+#if DEBUG
                         Logger.Error("gdi rebuild {0}x{1}: CreateCompatibleBitmap failed", width, height);
+#endif
+                    }
                     else
                     {
                         state.OldBitmap = gdi.SelectObject(state.MemDC, state.Bitmap);
+#if DEBUG
                         if (state.OldBitmap == IntPtr.Zero)
                             Logger.Error("gdi rebuild {0}x{1}: SelectObject failed", width, height);
+#endif
                     }
                 }
             }
@@ -415,7 +437,9 @@ namespace CSharpAgent
             if (state.UseDib)
             {
                 state.UseDib = false;
+#if DEBUG
                 Logger.Warning("gdi rebuild failed, degrading to getdibits");
+#endif
                 return RebuildGdiObjects(state, width, height, bpp);
             }
             return false;
@@ -640,10 +664,12 @@ namespace CSharpAgent
                 : Gdi32Api.ColorOnColor;
             state.ProbeRan = true;
 
+#if DEBUG
             Logger.Info("[probe] full={0} crop50={1} crop25={2} stcc={3} stht={4} dib16={5} ms; gate={6} mode={7} bpp16={8} ({9}x{10})",
                 fullNs / 1000000, crop50Ns / 1000000, crop25Ns / 1000000, stccNs / 1000000, sthtNs / 1000000,
                 dib16Ns / 1000000, state.GateAllowed ? 1 : 0, state.GateMode, state.Dib16Allowed ? 1 : 0,
                 width, height);
+#endif
         }
 
         internal static WinCaptureState CreateCaptureState(ScreenDevice device)
@@ -835,7 +861,9 @@ namespace CSharpAgent
                     if (state2.UseDib)
                     {
                         state2.UseDib = false;
+#if DEBUG
                         Logger.Warning("capture blt failed, degrading to getdibits");
+#endif
                     }
                     if (!RebuildGdiObjects(state2, width, height, state2.Bpp))
                         return false;

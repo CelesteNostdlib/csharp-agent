@@ -67,10 +67,10 @@ jobs:
                 -nologo -verbosity:minimal "-p:CustomAfterMicrosoftCommonTargets=$targets"
               if ($LASTEXITCODE -ne 0) { exit 1 }
               Copy-Item "bin\$($a[1])\Release-exe\csharp-agent.exe" "dist\csharp-agent-$($s[0])-$($a[0]).exe"
-              # DEBUG flavor: the #if DEBUG file-logger (src/Diag.cs) compiles
-              # in ONLY here — one line per lifecycle/inject step to
-              # csharp-agent-debug-<pid>.log next to the exe (or %TEMP% for the bytes-loaded
-              # 0x0B dll). The plain assets above have NO diagnostics compiled in at all.
+              # DEBUG flavor: the log is on ONLY here — one line per lifecycle, dial and
+              # inject step, written to the process's standard output (the exe prints to the
+              # shell it was started from; the bytes-loaded 0x0B dll inherits the host's).
+              # The plain assets above print nothing.
               # Separate OutputPaths again — IncrementalClean eats prior outputs in shared dirs.
               msbuild csharp-agent.csproj `
                 -p:Configuration=Debug -p:Platform=$($a[1]) -p:TargetFrameworkVersion=$($s[1]) `
@@ -88,6 +88,37 @@ jobs:
           }
           Get-ChildItem dist, dist-debug
 
+      # The agent's tests (tests/) - the listing, the dial and the TLS buffer tests: the
+      # agent's own sources plus the tests compiled into one
+      # console runner, built and run for each CLR side on the x86 and x64 images - the same
+      # reference assemblies and switches as the images above. The runner prints the CLR it
+      # actually ran on: a machine without the .NET Framework 2.0 runtime (3.5) hosts the net2
+      # image on CLR 4, and the log says so instead of hiding it.
+      - name: Agent tests (tests/csharp-agent.tests.csproj)
+        shell: powershell
+        run: |
+          $sides  = @(@('net2','v2.0'), @('net4','v4.0'))
+          $arches = @(@('i386','x86'), @('x86_64','x64'))
+          $failed = @()
+          foreach ($s in $sides) {
+            $pkg = Get-ChildItem refasms -Directory -Filter "Microsoft.NetFramework.ReferenceAssemblies.$($s[0])0*" | Select-Object -First 1
+            $targets = Get-ChildItem "$($pkg.FullName)\build" -Filter '*.targets' | Select-Object -First 1
+            if (-not $targets) { Write-Error "no .targets under $($pkg.FullName)\build"; exit 1 }
+            $targets = $targets.FullName
+            foreach ($a in $arches) {
+              # OutputPath is relative to the project's own folder (tests/)
+              $out = "bin\$($a[1])-$($s[0])\"
+              msbuild tests/csharp-agent.tests.csproj -restore `
+                -p:Configuration=Release -p:Platform=$($a[1]) -p:TargetFrameworkVersion=$($s[1]) `
+                -nologo -verbosity:minimal "-p:CustomAfterMicrosoftCommonTargets=$targets" "-p:OutputPath=$out"
+              if ($LASTEXITCODE -ne 0) { Write-Host "FAILED: the test build $($s[0]) $($a[0])"; $failed += "$($s[0])-$($a[0]) build"; continue }
+              $log = (& "tests\$out\csharp-agent-tests.exe" 2>&1 | Out-String)
+              Write-Host $log
+              if ($LASTEXITCODE -ne 0 -or $log -notmatch 'CHECKS PASSED') { $failed += "$($s[0])-$($a[0])" }
+            }
+          }
+          if ($failed.Count -gt 0) { Write-Host "FAILED: $($failed -join ', ')"; exit 1 }
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -100,9 +131,9 @@ jobs:
       # Two rolling releases, recreated on every main push — the URLs the C2's
       # Agents-table rows point at. Both carry the same asset names
       # (csharp-agent-<side>-<arch>.{dll,exe}); the TAG is the flavor:
-      #   release  → the PLAIN build — zero diagnostics compiled in; the flavor the
+      #   release  → the PLAIN build — its log prints nothing; the flavor the
       #              CSharp-Agent rows fetch.
-      #   debug    → the MessageBox-per-step flavor, hand-debugging only
+      #   debug    → the logging flavor, hand-debugging only
       #              (the DEBUG-CSharp-Agent row + manual exe runs).
       # Neither is a PRERELEASE: the panel's asset picker (AgentBinaryService.
       # ListLatestAssetsAsync → GET /releases, FirstOrDefault) pins the release

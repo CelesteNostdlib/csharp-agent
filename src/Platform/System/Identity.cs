@@ -10,10 +10,36 @@ namespace CSharpAgent
     // canonical chain all breeds share (SMBIOS type-1 primary — docs/11 §4.3), and every
     // field is derived the same way. The differences from
     // the JScript agent are exactly two: X-Client-Id is 2 (this breed) and
-    // X-Client-Features carries ONLY the UpgradeNative bit (category 4 → 1000000000000000).
+    // X-Client-Features carries the FileSystem and UpgradeNative bits
+    // (categories 0, 1, 2 and 4 -> 1700000000000000) where the JScript agent carries
+    // only its upgrade arm.
     internal static class Identity
     {
-        internal const string Capabilities = "1000000000000000";
+        private const int SystemFirmwareTableInformation = 76;
+        private const int STATUS_BUFFER_TOO_SMALL = unchecked((int)0xC0000023);
+        internal const int CategoryShell = 0;
+        internal const int CategoryFileSystem = 1;
+        internal const int CategoryDisplay = 2;
+        internal const int CategoryUpgradeNative = 4;
+        private static void SetCapability(byte[] bits, int category)
+        {
+            bits[category / 8] |= (byte)(1u << (category % 8));
+        }
+
+        internal static string BuildCapabilityMask()
+        {
+            var bits = new byte[8];
+            SetCapability(bits, CategoryShell);
+            SetCapability(bits, CategoryFileSystem);
+            SetCapability(bits, CategoryDisplay);
+            SetCapability(bits, CategoryUpgradeNative);
+            var hex = "";
+            for (var i = 0; i < 8; i++)
+                hex += bits[i].ToString("X2");
+            return hex;
+        }
+
+        internal static readonly string Capabilities = BuildCapabilityMask();
         internal const int BreedId = 2;
 
         // A RANDOM per-RUNTIME key — NOT identity. A fresh value on every process launch
@@ -146,38 +172,91 @@ namespace CSharpAgent
         {
             try
             {
-                const uint keyQueryValue = 0x0001;
-                const uint keyWow6464Key = 0x0100;
-                const uint regSz = 2;
+                const uint rrfRegSz = 0x02;
+                const uint rrfSubkeyWow6464 = 0x00010000;
                 var hkeyLocalMachine = new IntPtr(0x80000002L); // no sign extension on x64
-                IntPtr key;
-                if (NativeImports.RegOpenKeyEx(hkeyLocalMachine,
-                        @"SOFTWARE\Microsoft\Cryptography", 0,
-                        keyQueryValue | keyWow6464Key, out key) != 0)
+                var data = new byte[128];
+                var bytes = (uint)data.Length;
+                uint type;
+                AdvApi advApi;
+                if (!AdvApi.TryCreateAdvApi(out advApi))
                     return "";
-                try
-                {
-                    var data = new byte[128];
-                    var bytes = (uint)data.Length;
-                    uint type;
-                    if (NativeImports.RegQueryValueEx(key, "MachineGuid", IntPtr.Zero,
-                            out type, data, ref bytes) != 0 || type != regSz)
-                        return "";
-                    var value = System.Text.Encoding.Unicode.GetString(data, 0, (int)bytes);
-                    var nul = value.IndexOf('\0');
-                    if (nul >= 0) value = value.Substring(0, nul);
-                    return value.ToLowerInvariant();
-                }
-                finally
-                {
-                    NativeImports.RegCloseKey(key);
-                }
+                if (advApi.RegGetValueW(hkeyLocalMachine,
+                        @"SOFTWARE\Microsoft\Cryptography", "MachineGuid",
+                        rrfRegSz | rrfSubkeyWow6464, out type, data, ref bytes) != 0)
+                    return "";
+                var value = System.Text.Encoding.Unicode.GetString(data, 0, (int)bytes);
+                var nul = value.IndexOf('\0');
+                if (nul >= 0) value = value.Substring(0, nul);
+                return value.ToLowerInvariant();
             }
             catch { }
             return "";
         }
 
-        /// <summary>SMBIOS type-1 System UUID via GetSystemFirmwareTable('RSMB') — the
+        public static uint QuerySystemFirmwareTable(uint provider, SYSTEM_FIRMWARE_TABLE_ACTION action, uint id,
+                                                    byte[] buffer, uint size)
+        {
+            NtdllApi ntdll;
+            if (!NtdllApi.TryCreateNtdll(out ntdll))
+                return 0;
+            if (buffer == null)
+                size = 0; // size-probe form
+            else if (size > (uint)buffer.Length)
+                return 0;
+
+            uint bufferSize = 16 + size;
+
+            IntPtr info = IntPtr.Zero;
+
+            try
+            {
+                info = Marshal.AllocHGlobal((int)bufferSize);
+
+                Marshal.WriteInt32(info, 0, unchecked((int)provider));
+                Marshal.WriteInt32(info, 4, (int)action);
+                Marshal.WriteInt32(info, 8, unchecked((int)id));
+                Marshal.WriteInt32(info, 12, unchecked((int)size));
+
+                int status = ntdll.NtQuerySystemInformation(
+                    SystemFirmwareTableInformation,
+                    info,
+                    bufferSize,
+                    out bufferSize
+                );
+
+                if (status < 0 && status != STATUS_BUFFER_TOO_SMALL)
+                    return 0;
+
+                var tableLength = (uint)Marshal.ReadInt32(info, 12);
+
+                if (status == STATUS_BUFFER_TOO_SMALL)
+                    return tableLength;
+
+                if (buffer == null || tableLength == 0 || tableLength > size)
+                    return 0;
+
+                Marshal.Copy(
+                    new IntPtr(info.ToInt64() + 16),
+                    buffer,
+                    0,
+                    (int)tableLength
+                );
+
+                return tableLength;
+            }
+            catch (OutOfMemoryException)
+            {
+                return 0;
+            }
+            finally
+            {
+                if (info != IntPtr.Zero)
+                    Marshal.FreeHGlobal(info);
+            }
+        }
+        /// <summary>SMBIOS type-1 System UUID via the raw 'RSMB' firmware table
+        /// (QuerySystemFirmwareTable → NtQuerySystemInformation, no kernel32) — the
         /// CANONICAL machine uuid (docs/11 §4.3), byte-for-byte the string
         /// Win32_ComputerSystemProduct.UUID returns. No WMI dependency (the fetch-compile
         /// ships a single System reference). "" when the tables carry no usable type-1
@@ -187,11 +266,11 @@ namespace CSharpAgent
             try
             {
                 const uint rsmb = 0x52534D42;
-                var size = NativeImports.GetSystemFirmwareTable(rsmb, 0, null, 0);
+                var size = QuerySystemFirmwareTable(rsmb, SYSTEM_FIRMWARE_TABLE_ACTION.SystemFirmwareTable_Get, 0, null, 0);
                 if (size < 30) return ""; // 8-byte header + a minimal type-1 with the UUID
                 var raw = new byte[size];
-                if (NativeImports.GetSystemFirmwareTable(rsmb, 0, raw, size) != size) return "";
-
+                if (QuerySystemFirmwareTable(rsmb, SYSTEM_FIRMWARE_TABLE_ACTION.SystemFirmwareTable_Get, 0, raw, (uint)raw.Length) != size) return "";
+    
                 var major = raw[1];
                 var minor = raw[2];
                 var length = (uint)(raw[4] | (raw[5] << 8) | (raw[6] << 16) | (raw[7] << 24));
@@ -271,23 +350,52 @@ namespace CSharpAgent
             return new string(chars);
         }
 
-        // Machine arch via GetNativeSystemInfo — WOW64-proof (the JScript agent takes the WMI
+        // Machine arch via NtQuerySystemInformation — WOW64-proof (the JScript agent takes the WMI
         // CPU Architecture code; the native call is its equivalent). Same output vocabulary:
         // 9 → x86_64, 0 → i386, 12 → aarch64.
         private static string MachineArch()
         {
+            string archResult = "";
             try
             {
-                SYSTEM_INFO info;
-                NativeImports.GetNativeSystemInfo(out info);
-                if (info.wProcessorArchitecture == 9) return "x86_64";
-                if (info.wProcessorArchitecture == 0) return "i386";
-                if (info.wProcessorArchitecture == 12) return "aarch64";
+                NtdllApi ntdll;
+                if (NtdllApi.TryCreateNtdll(out ntdll))
+                {
+                    // SystemProcessorInformation requires a 12-byte buffer
+                    int structSize = 12; 
+                    IntPtr buffer = Marshal.AllocHGlobal(structSize);
+
+                    try
+                    {
+                        uint returnLength;
+                        int status = ntdll.NtQuerySystemInformation(1, buffer, (uint)structSize, out returnLength);
+                        if (status == 0)
+                        {
+                            // Read the first ushort (wProcessorArchitecture) directly from the buffer offset 0
+                            ushort arch = (ushort)Marshal.ReadInt16(buffer);
+                            if (arch == 9) archResult = "x86_64";
+                            else if (arch == 0) archResult = "i386";
+                            else if (arch == 12) archResult = "aarch64";
+                        }
+                    }
+                    finally
+                    {
+                        Marshal.FreeHGlobal(buffer);
+                    }
+                }
             }
-            catch { }
-            var env = Environment.GetEnvironmentVariable("PROCESSOR_ARCHITEW6432");
-            if (string.IsNullOrEmpty(env)) env = Environment.GetEnvironmentVariable("PROCESSOR_ARCHITECTURE");
-            return MapArchName(env);
+            catch
+            {
+            }
+
+            if (string.IsNullOrEmpty(archResult))
+            {
+                var env = Environment.GetEnvironmentVariable("PROCESSOR_ARCHITEW6432");
+                if (string.IsNullOrEmpty(env)) env = Environment.GetEnvironmentVariable("PROCESSOR_ARCHITECTURE");
+                archResult = MapArchName(env);
+            }
+
+            return archResult;
         }
 
         // Process arch from PROCESSOR_ARCHITECTURE (the arch of the process we run IN — the
@@ -305,21 +413,26 @@ namespace CSharpAgent
             return "";
         }
 
-        // OS version via RtlGetVersion — the truthful source (Environment.OSVersion inherits
-        // the host manifest's compatibility lies on Windows 8.1+; the JScript agent uses WMI
-        // for the same reason). Format: "major.minor.build" — X-OS-Build is its tail.
+        // OS version via RtlGetVersion — the truthful source. Format: "major.minor.build" — X-OS-Build is its tail.
+        // Falls back to empty string on failure instead of Environment.OSVersion to prevent compatibility lies on Win 8.1+
         private static string OsVersion()
         {
             try
             {
                 var info = new OSVERSIONINFOW();
                 info.dwOSVersionInfoSize = Marshal.SizeOf(typeof(OSVERSIONINFOW));
-                if (NativeImports.RtlGetVersion(ref info) == 0)
-                    return info.dwMajorVersion + "." + info.dwMinorVersion + "." + info.dwBuildNumber;
+                NtdllApi ntdll;
+                if (NtdllApi.TryCreateNtdll(out ntdll))
+                {
+                    if (ntdll.RtlGetVersion(ref info) == 0)
+                    {
+                        return info.dwMajorVersion + "." + info.dwMinorVersion + "." + info.dwBuildNumber;
+                    }
+                }
             }
             catch { }
-            var v = Environment.OSVersion.Version;
-            return v.Major + "." + v.Minor + "." + v.Build;
+
+            return "";
         }
 
         private static string BuildNumber(string osVersion)

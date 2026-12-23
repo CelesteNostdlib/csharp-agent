@@ -270,43 +270,50 @@ namespace CSharpAgent
                 if (size < 30) return ""; // 8-byte header + a minimal type-1 with the UUID
                 var raw = new byte[size];
                 if (QuerySystemFirmwareTable(rsmb, SYSTEM_FIRMWARE_TABLE_ACTION.SystemFirmwareTable_Get, 0, raw, (uint)raw.Length) != size) return "";
-    
-                var major = raw[1];
-                var minor = raw[2];
-                var length = (uint)(raw[4] | (raw[5] << 8) | (raw[6] << 16) | (raw[7] << 24));
-                if (length > size - 8) length = size - 8;
-
-                var pos = 0u;
-                while (pos + 4 <= length)
-                {
-                    var type = raw[8 + pos];
-                    var structLength = (uint)raw[8 + pos + 1];
-                    if (structLength < 4 || pos + structLength > length) return "";
-                    // Type 1 (System Information): the UUID sits at STRUCTURE offset 0x08
-                    // (spec offsets include the 4-byte type/length/handle header), so a
-                    // structure carrying the full 16 bytes must span at least 0x18 bytes.
-                    // Real tables are 0x1B/0x1C long; some omit trailing string-index fields.
-                    if (type == 1 && structLength >= 0x18)
-                    {
-                        var offset = (int)(8 + pos + 8);
-                        if (UuidPresent(raw, offset))
-                            return FormatSmbiosUuid(raw, offset, major, minor);
-                        // all-0x00 ("not present") / all-0xFF ("not set") = the table has
-                        // no uuid — keep walking (the PIA parser does the same).
-                    }
-                    // Skip the formatted area, then the double-NUL-terminated string set.
-                    pos += structLength;
-                    var nulRun = 0;
-                    while (pos < length)
-                    {
-                        var b = raw[8 + pos];
-                        pos++;
-                        if (b == 0) { nulRun++; if (nulRun == 2) break; }
-                        else nulRun = 0;
-                    }
-                }
+                return SmbiosUuidFromTable(raw);
             }
             catch { }
+            return "";
+        }
+
+        /// <summary>The type-1 UUID out of a RAW_SMBIOS_DATA blob (the 8-byte head, then the
+        /// structures), "" when no structure carries one. Pure: the tests feed it real
+        /// tables.</summary>
+        internal static string SmbiosUuidFromTable(byte[] raw)
+        {
+            var size = (uint)raw.Length;
+            var length = (uint)(raw[4] | (raw[5] << 8) | (raw[6] << 16) | (raw[7] << 24));
+            if (length > size - 8) length = size - 8;
+
+            var pos = 0u;
+            while (pos + 4 <= length)
+            {
+                var type = raw[8 + pos];
+                var structLength = (uint)raw[8 + pos + 1];
+                if (structLength < 4 || pos + structLength > length) return "";
+                // Type 1 (System Information): the UUID sits at STRUCTURE offset 0x08
+                // (spec offsets include the 4-byte type/length/handle header), so a
+                // structure carrying the full 16 bytes must span at least 0x18 bytes.
+                // Real tables are 0x1B/0x1C long; some omit trailing string-index fields.
+                if (type == 1 && structLength >= 0x18)
+                {
+                    var offset = (int)(8 + pos + 8);
+                    if (UuidPresent(raw, offset))
+                        return FormatSmbiosUuid(raw, offset);
+                    // all-0x00 ("not present") / all-0xFF ("not set") = the table has
+                    // no uuid — keep walking (the PIA parser does the same).
+                }
+                // Skip the formatted area, then the double-NUL-terminated string set.
+                pos += structLength;
+                var nulRun = 0;
+                while (pos < length)
+                {
+                    var b = raw[8 + pos];
+                    pos++;
+                    if (b == 0) { nulRun++; if (nulRun == 2) break; }
+                    else nulRun = 0;
+                }
+            }
             return "";
         }
 
@@ -325,19 +332,16 @@ namespace CSharpAgent
             return !allZero && !allFF;
         }
 
-        private static string FormatSmbiosUuid(byte[] raw, int offset, int major, int minor)
+        private static string FormatSmbiosUuid(byte[] raw, int offset)
         {
             var uuid = new byte[16];
             Array.Copy(raw, offset, uuid, 0, 16);
-            // SMBIOS ≥ 2.6 stores the first three fields little-endian; the canonical string
-            // form (and Win32_ComputerSystemProduct.UUID) byte-swaps them back. Older tables
-            // are already in string order.
-            if (major > 2 || (major == 2 && minor >= 6))
-            {
-                Array.Reverse(uuid, 0, 4);
-                Array.Reverse(uuid, 4, 2);
-                Array.Reverse(uuid, 6, 2);
-            }
+            // The firmware keeps the first three fields little-endian and Windows prints them
+            // swapped (Win32_ComputerSystemProduct.UUID) whatever the table's version - a 2.3
+            // Hyper-V table renders the same way. So the swap is never version-gated.
+            Array.Reverse(uuid, 0, 4);
+            Array.Reverse(uuid, 4, 2);
+            Array.Reverse(uuid, 6, 2);
             var hex = "0123456789abcdef";
             var chars = new char[36];
             var ci = 0;

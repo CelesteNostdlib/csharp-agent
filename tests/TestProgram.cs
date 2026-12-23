@@ -81,6 +81,11 @@ namespace CSharpAgentTests
                 TlsBufferTests.SetSizeOnAFreshBufferSizesIt,
                 TlsBufferTests.ABorrowedBufferNeverGrows,
                 TlsBufferTests.ReadsStopAtTheEnd,
+
+                // The machine uuid's SMBIOS walk (IdentityTests): a raw table, no firmware.
+                IdentityTests.TheUuidIsByteOrderedWhateverTheTableVersion,
+                IdentityTests.ANotSetUuidFallsThroughToTheNextStructure,
+                IdentityTests.ATableWithoutAUuidYieldsNone,
             };
 
             foreach (Test test in tests)

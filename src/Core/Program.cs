@@ -43,11 +43,12 @@ namespace CSharpAgent
 #endif
 
             // A URL never legitimately carries control/format chars or edge whitespace —
-            // same low-byte rule the identity headers use (Identity.WireSafe).
+            // same low-byte rule the identity headers use (Identity's WireSafe logic
+            // inline - Main runs before any header exists).
             var wireUrl = beaconUrl.Trim();
             for (var i = wireUrl.Length - 1; i >= 0; i--)
             {
-                if (!Identity.WireSafe(wireUrl[i])) wireUrl = wireUrl.Remove(i, 1);
+                if(!Identity.WireSafe(wireUrl[i])) wireUrl = wireUrl.Remove(i, 1);
             }
             if (wireUrl.Length == 0)
             {

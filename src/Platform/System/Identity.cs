@@ -4,15 +4,9 @@ using System.Runtime.InteropServices;
 
 namespace CSharpAgent
 {
-    // Builds the identity header set (API 1 — X-Device-Id et al., deliberately boring
-    // telemetry-client names) — the SAME contract every breed
-    // ships, so an upgrade takeover keeps ONE stable agent row: the UUID follows the
-    // canonical chain all breeds share (SMBIOS type-1 primary — docs/11 §4.3), and every
-    // field is derived the same way. The differences from
-    // the JScript agent are exactly two: X-Client-Id is 2 (this breed) and
-    // X-Client-Features carries the FileSystem and UpgradeNative bits
-    // (categories 0, 1, 2 and 4 -> 1700000000000000) where the JScript agent carries
-    // only its upgrade arm.
+    // The identity header set (API 1): the SAME contract the JScript agent ships, so an
+    // upgrade takeover keeps ONE stable agent row (same MachineGuid-derived uuid). Only
+    // X-Client-Id (2, this breed) and X-Client-Features differ.
     internal static class Identity
     {
         private const int SystemFirmwareTableInformation = 76;
@@ -42,39 +36,24 @@ namespace CSharpAgent
         internal static readonly string Capabilities = BuildCapabilityMask();
         internal const int BreedId = 2;
 
-        // A RANDOM per-RUNTIME key — NOT identity. A fresh value on every process launch
-        // (one static initializer per AppDomain; Beacon.Run sends these headers on every
-        // POST), shipped as X-Session-Id so the relay/C2 can tell agent RUNTIMES
-        // apart on one machine: the machine uuid stays THE identity rows are keyed by, the
-        // session key distinguishes concurrent or succeeding processes — after a 0x0B
-        // UpgradeNetFramework takeover the beacons of the SAME machine uuid carry a NEW
-        // key (ours), making the JS→C# handover visible. Identifies, authorizes nothing.
+        // A RANDOM per-RUNTIME key (not identity): X-Session-Id tells the relay/C2 agent
+        // RUNTIMES apart on one machine — the machine uuid stays what rows are keyed by.
         private static readonly string SessionKey = Guid.NewGuid().ToString("D").ToLowerInvariant();
 
         internal static string[][] Build()
         {
-            // CANONICAL machine uuid (docs/11 §4.3 — the chain every breed shares, so one
-            // machine is one agent row regardless of breed): SMBIOS type-1 UUID first (the
-            // exact string Win32_ComputerSystemProduct.UUID returns), then the 64-bit-view
-            // MachineGuid, then omit (nullable — never a random GUID, never a placeholder;
-            // the C2 reads a missing header as identity-less and fills its derived
-            // fallback). SMBIOS first keeps the uuid stable across OS reinstalls and
-            // distinct across hypervisor VM clones; MachineGuid is only the fallback
-            // because firmware tables are absent on some hardware.
-            var guid = SmbiosUuid();
-            if (!LooksLikeGuid(guid)) guid = MachineGuid64View();
+            // CANONICAL machine uuid = the 32-bit-view MachineGuid (the only view the JScript
+            // breed can reach — the two registry copies hold DIFFERENT GUIDs on many machines).
+            // Chain: 32-bit-view MachineGuid → SMBIOS UUID → omit the header ("not reported",
+            // never a random GUID or placeholder).
+            var guid = MachineGuid32View();
+            if (!LooksLikeGuid(guid)) guid = SmbiosUuid();
             if (!LooksLikeGuid(guid)) guid = "";
 
             var machineArch = MachineArch();
             var processArch = ProcessArch();
             var version = OsVersion();
 
-            // REQUIRED headers carry compile-time constants. Every detection-derived field
-            // is OPTIONAL: a value that could not be detected OMITS the header — never sent
-            // as "" — so the relay/C2 see "not reported" instead of a fabricated default.
-            // There is NO Bitness header: the process arch already carries the full width,
-            // and x86_64/aarch64 are both 64-bit — a bare bit flag would say nothing about
-            // which.
             var headers = new List<string[]>
             {
                 new[] { "X-Api-Version", "1" },
@@ -91,22 +70,6 @@ namespace CSharpAgent
             AddOptional(headers, "X-OS-Version", version);
             AddOptional(headers, "X-OS-Build", BuildNumber(version));
 
-            // SANITIZE BEFORE THE WIRE — CLR2's WebHeaderCollection.Add rejects any value
-            // char whose LOW BYTE is a control char or DEL: b = c & 0xFF is fatal when
-            // (b < 0x20 && b != tab) || b == 0x7F. Swept empirically across the whole BMP on
-            // 2.0.50727 — this exact rule, zero mismatches: Cyrillic А-П (U+0410-U+041F,
-            // low bytes 0x10-0x1F) THROW "value contains invalid control characters" while
-            // а-я pass; U+200B throws; U+0080-U+009F pass. A localized box whose machine or
-            // user name carries such letters died on POST #1 before a byte hit the network —
-            // the Win7 hunt threw the SAME popup twice because the first sanitizer kept
-            // Cyrillic. CLR4 only rejects real control chars, so this stricter rule is safe
-            // on both sides. A value that needs ANY cleaning is garbage for the wire: the
-            // OPTIONAL header is OMITTED entirely (never half-stripped — "not reported"
-            // beats a mangled name). X-Device-Id/X-Session-Id are hex+dash and can never
-            // bite; the fields that can (X-Device-Name, X-User-Id) are display metadata,
-            // not identity — the row stays keyed by X-Device-Id. The JScript agent never
-            // hits this: WinHttpRequest.SetRequestHeader validates nothing, so its Cyrillic
-            // names ride fine and the row keeps showing them after a takeover.
             var omitted = new List<string>();
             for (var i = headers.Count - 1; i >= 0; i--)
             {
@@ -128,16 +91,16 @@ namespace CSharpAgent
         internal static string LastCleaningNote = "";
 #endif
 
-        /// <summary>True when every char survives CLR2's header-value check: its low byte
-        /// must not be a control char (tab excepted) or DEL. Exact CLR2 rule — see the
-        /// comment at the call site.</summary>
+        internal static bool WireSafe(char c)
+        {
+            var b = c & 0xFF;
+            return !((b < 0x20 && b != 0x09) || b == 0x7F);
+        }
+
         private static bool WireSafe(string value)
         {
             for (var i = 0; i < value.Length; i++)
-            {
-                var b = value[i] & 0xFF;
-                if ((b < 0x20 && b != 0x09) || b == 0x7F) return false;
-            }
+                if (!WireSafe(value[i])) return false;
             return true;
         }
 
@@ -162,18 +125,16 @@ namespace CSharpAgent
             return true;
         }
 
-        /// <summary>MachineGuid read through the pinned 64-bit registry view — the view
-        /// Windows setup wrote, regardless of which bitness hosts THIS assembly (x86 mshta
-        /// takeover vs a 64-bit persistence/WMI host). The 32-bit view is deliberately
-        /// never requested: Wow6432Node carries no MachineGuid on stock x64 Windows, so a
-        /// 32-bit-view read silently fails and forks the fallback. On a 32-bit OS the
-        /// flag is a no-op (single view). "" when unreadable.</summary>
-        private static string MachineGuid64View()
+        /// <summary>MachineGuid read through the pinned 32-bit registry view — identical to what
+        /// the x86-re-hosted JScript host's RegRead returns, regardless of which bitness hosts
+        /// THIS assembly (x86 mshta takeover vs a 64-bit persistence/WMI host). On a 32-bit OS
+        /// the flag is a no-op (single view). "" when unreadable.</summary>
+        private static string MachineGuid32View()
         {
             try
             {
                 const uint rrfRegSz = 0x02;
-                const uint rrfSubkeyWow6464 = 0x00010000;
+                const uint rrfSubkeyWow6432 = 0x00020000;
                 var hkeyLocalMachine = new IntPtr(0x80000002L); // no sign extension on x64
                 var data = new byte[128];
                 var bytes = (uint)data.Length;
@@ -183,7 +144,7 @@ namespace CSharpAgent
                     return "";
                 if (advApi.RegGetValueW(hkeyLocalMachine,
                         @"SOFTWARE\Microsoft\Cryptography", "MachineGuid",
-                        rrfRegSz | rrfSubkeyWow6464, out type, data, ref bytes) != 0)
+                        rrfRegSz | rrfSubkeyWow6432, out type, data, ref bytes) != 0)
                     return "";
                 var value = System.Text.Encoding.Unicode.GetString(data, 0, (int)bytes);
                 var nul = value.IndexOf('\0');
@@ -194,7 +155,7 @@ namespace CSharpAgent
             return "";
         }
 
-        public static uint QuerySystemFirmwareTable(uint provider, SYSTEM_FIRMWARE_TABLE_ACTION action, uint id,
+        private static uint QuerySystemFirmwareTable(uint provider, SYSTEM_FIRMWARE_TABLE_ACTION action, uint id,
                                                     byte[] buffer, uint size)
         {
             NtdllApi ntdll;
@@ -256,11 +217,10 @@ namespace CSharpAgent
             }
         }
         /// <summary>SMBIOS type-1 System UUID via the raw 'RSMB' firmware table
-        /// (QuerySystemFirmwareTable → NtQuerySystemInformation, no kernel32) — the
-        /// CANONICAL machine uuid (docs/11 §4.3), byte-for-byte the string
-        /// Win32_ComputerSystemProduct.UUID returns. No WMI dependency (the fetch-compile
-        /// ships a single System reference). "" when the tables carry no usable type-1
-        /// structure.</summary>
+        /// (QuerySystemFirmwareTable → NtQuerySystemInformation, no kernel32) — byte-for-byte
+        /// the string Win32_ComputerSystemProduct.UUID returns, which is the JScript agent's
+        /// fallback source. No WMI dependency (the fetch-compile ships a single System
+        /// reference). "" when the tables carry no usable type-1 structure.</summary>
         private static string SmbiosUuid()
         {
             try
@@ -270,78 +230,53 @@ namespace CSharpAgent
                 if (size < 30) return ""; // 8-byte header + a minimal type-1 with the UUID
                 var raw = new byte[size];
                 if (QuerySystemFirmwareTable(rsmb, SYSTEM_FIRMWARE_TABLE_ACTION.SystemFirmwareTable_Get, 0, raw, (uint)raw.Length) != size) return "";
-                return SmbiosUuidFromTable(raw);
+    
+                var major = raw[1];
+                var minor = raw[2];
+                var length = (uint)(raw[4] | (raw[5] << 8) | (raw[6] << 16) | (raw[7] << 24));
+                if (length > size - 8) length = size - 8;
+
+                var pos = 0u;
+                while (pos + 4 <= length)
+                {
+                    var type = raw[8 + pos];
+                    var structLength = (uint)raw[8 + pos + 1];
+                    if (structLength < 4 || pos + structLength > length) return "";
+                    // Type 1 (System Information): the UUID sits at STRUCTURE offset 0x08
+                    // (spec offsets include the 4-byte type/length/handle header), so a
+                    // structure carrying the full 16 bytes must span at least 0x18 bytes.
+                    // Real tables are 0x1B/0x1C long; some omit trailing string-index fields.
+                    if (type == 1 && structLength >= 0x18)
+                        return FormatSmbiosUuid(raw, (int)(8 + pos + 8), major, minor);
+                    // Skip the formatted area, then the double-NUL-terminated string set.
+                    pos += structLength;
+                    var nulRun = 0;
+                    while (pos < length)
+                    {
+                        var b = raw[8 + pos];
+                        pos++;
+                        if (b == 0) { nulRun++; if (nulRun == 2) break; }
+                        else nulRun = 0;
+                    }
+                }
             }
             catch { }
             return "";
         }
 
-        /// <summary>The type-1 UUID out of a RAW_SMBIOS_DATA blob (the 8-byte head, then the
-        /// structures), "" when no structure carries one. Pure: the tests feed it real
-        /// tables.</summary>
-        internal static string SmbiosUuidFromTable(byte[] raw)
-        {
-            var size = (uint)raw.Length;
-            var length = (uint)(raw[4] | (raw[5] << 8) | (raw[6] << 16) | (raw[7] << 24));
-            if (length > size - 8) length = size - 8;
-
-            var pos = 0u;
-            while (pos + 4 <= length)
-            {
-                var type = raw[8 + pos];
-                var structLength = (uint)raw[8 + pos + 1];
-                if (structLength < 4 || pos + structLength > length) return "";
-                // Type 1 (System Information): the UUID sits at STRUCTURE offset 0x08
-                // (spec offsets include the 4-byte type/length/handle header), so a
-                // structure carrying the full 16 bytes must span at least 0x18 bytes.
-                // Real tables are 0x1B/0x1C long; some omit trailing string-index fields.
-                if (type == 1 && structLength >= 0x18)
-                {
-                    var offset = (int)(8 + pos + 8);
-                    if (UuidPresent(raw, offset))
-                        return FormatSmbiosUuid(raw, offset);
-                    // all-0x00 ("not present") / all-0xFF ("not set") = the table has
-                    // no uuid — keep walking (the PIA parser does the same).
-                }
-                // Skip the formatted area, then the double-NUL-terminated string set.
-                pos += structLength;
-                var nulRun = 0;
-                while (pos < length)
-                {
-                    var b = raw[8 + pos];
-                    pos++;
-                    if (b == 0) { nulRun++; if (nulRun == 2) break; }
-                    else nulRun = 0;
-                }
-            }
-            return "";
-        }
-
-        /// <summary>False for the all-0x00 ("not present") and all-0xFF ("not set") SMBIOS
-        /// uuids — both mean the firmware table carries no uuid and the chain must fall
-        /// through instead of emitting a zero/FF guid.</summary>
-        private static bool UuidPresent(byte[] raw, int offset)
-        {
-            var allZero = true;
-            var allFF = true;
-            for (var i = 0; i < 16; i++)
-            {
-                if (raw[offset + i] != 0x00) allZero = false;
-                if (raw[offset + i] != 0xFF) allFF = false;
-            }
-            return !allZero && !allFF;
-        }
-
-        private static string FormatSmbiosUuid(byte[] raw, int offset)
+        private static string FormatSmbiosUuid(byte[] raw, int offset, int major, int minor)
         {
             var uuid = new byte[16];
             Array.Copy(raw, offset, uuid, 0, 16);
-            // The firmware keeps the first three fields little-endian and Windows prints them
-            // swapped (Win32_ComputerSystemProduct.UUID) whatever the table's version - a 2.3
-            // Hyper-V table renders the same way. So the swap is never version-gated.
-            Array.Reverse(uuid, 0, 4);
-            Array.Reverse(uuid, 4, 2);
-            Array.Reverse(uuid, 6, 2);
+            // SMBIOS ≥ 2.6 stores the first three fields little-endian; the canonical string
+            // form (and Win32_ComputerSystemProduct.UUID) byte-swaps them back. Older tables
+            // are already in string order.
+            if (major > 2 || (major == 2 && minor >= 6))
+            {
+                Array.Reverse(uuid, 0, 4);
+                Array.Reverse(uuid, 4, 2);
+                Array.Reverse(uuid, 6, 2);
+            }
             var hex = "0123456789abcdef";
             var chars = new char[36];
             var ci = 0;
